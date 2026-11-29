@@ -21,7 +21,9 @@ import { applyUpdate, checkUpdate, fetchFromFile, fetchFromUrl } from './agent-f
 import { AppUpdateManager } from './app-update'
 import type { StartSessionInput } from './session-manager'
 import { listShells, loadPty, shellEnv, TerminalManager } from './terminal'
+import { checkAuth, loginCommand } from './login'
 import type {
+  LoginOptions,
   TerminalShell,
   AgentDef,
   ApprovalDecision,
@@ -67,6 +69,8 @@ protocol.registerSchemesAsPrivileged([
 ])
 /** 탐지된 WSL 배포판. `/tmp/...` 같은 WSL 경로 이미지를 찾을 때 쓴다. */
 let knownDistros: string[] = []
+/** 마지막으로 탐지한 실행 환경. 로그인 명령은 렌더러가 준 경로가 아니라 여기서 찾은 실행 파일로만 띄운다. */
+let knownRunners: DetectedRunner[] = []
 
 const terminalShells = (): TerminalShell[] =>
   listShells({ platform: process.platform, env: process.env, exists: existsSync, distros: knownDistros })
@@ -302,6 +306,7 @@ app.whenReady().then(() => {
   // 실행 환경 탐지 — 사용자마다 CLI 설치 위치/방식이 다르므로 강제하지 않는다
   ipcMain.handle('runner:detect', async () => {
     const runners = await detectRunners()
+    knownRunners = runners
     knownDistros = [...new Set(runners.flatMap((runner) => (runner.kind === 'wsl' && runner.distro ? [runner.distro] : [])))]
     return runners
   })
@@ -715,6 +720,26 @@ app.whenReady().then(() => {
     assertProjectRoot(root)
     return terminals.create(root, shellId, cols, rows)
   })
+  const loginRunner = async (runnerId: string): Promise<DetectedRunner> => {
+    if (!knownRunners.some((runner) => runner.id === runnerId)) knownRunners = await detectRunners()
+    const runner = knownRunners.find((item) => item.id === runnerId)
+    if (!runner) throw new Error('실행 환경을 찾지 못했습니다. 실행 환경을 다시 탐지해 보세요.')
+    return runner
+  }
+  const loginCwd = (root?: string): string => {
+    if (!root) return app.getPath('home')
+    assertProjectRoot(root)
+    return root
+  }
+  ipcMain.handle('auth:status', async (_e, runnerId: string, root?: string) =>
+    checkAuth(await loginRunner(runnerId), loginCwd(root)),
+  )
+  ipcMain.handle('auth:login', async (_e, runnerId: string, root: string | undefined, options: LoginOptions, cols: number, rows: number) => {
+    const runner = await loginRunner(runnerId)
+    const cwd = loginCwd(root)
+    const { file, args } = loginCommand(runner, cwd, options)
+    return terminals.runCommand(cwd, `${runner.provider === 'codex-cli' ? 'Codex' : 'Claude'} 로그인`, file, args, cols, rows)
+  })
   ipcMain.handle('terminal:snapshot', (_e, id: string) => terminals.snapshot(id))
   ipcMain.on('terminal:write', (_e, id: string, data: string) => terminals.write(id, data))
   ipcMain.on('terminal:resize', (_e, id: string, cols: number, rows: number) => terminals.resize(id, cols, rows))
@@ -832,10 +857,15 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
     await waitForRenderer(win)
     const runners = await detectRunners()
     const terminal = await smokeTerminal()
+    // 로그인 창의 상태 확인이 실제 CLI 출력으로 판정되는지. 로그인 여부 자체는 PC 마다 달라 실패로 치지 않는다.
+    const auth = await Promise.all(
+      runners.filter((r) => r.available).map(async (r) => ({ id: r.id, ...(await checkAuth(r, app.getPath('temp'))) })),
+    )
     console.log(
       `AGENT_WORKSPACE_SMOKE ${JSON.stringify({
         ok: true,
         terminal,
+        auth,
         runners: runners.map((r) => ({
           id: r.id,
           kind: r.kind,

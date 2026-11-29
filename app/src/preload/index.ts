@@ -31,6 +31,8 @@ import type {
   SessionDeleteResult,
   StoredEvent,
   StoredProject,
+  AuthStatus,
+  LoginOptions,
   TerminalEvent,
   TerminalInfo,
   TerminalShell,
@@ -328,6 +330,9 @@ const api = {
   writeTerminal: (id: string, data: string): void => ipcRenderer.send('terminal:write', id, data),
   resizeTerminal: (id: string, cols: number, rows: number): void => ipcRenderer.send('terminal:resize', id, cols, rows),
   closeTerminal: (id: string): Promise<void> => ipcRenderer.invoke('terminal:close', id),
+  authStatus: (runnerId: string, root?: string): Promise<AuthStatus> => ipcRenderer.invoke('auth:status', runnerId, root),
+  startLogin: (runnerId: string, root: string | undefined, options: LoginOptions, cols: number, rows: number): Promise<TerminalInfo> =>
+    ipcRenderer.invoke('auth:login', runnerId, root, options, cols, rows),
   onTerminalEvent: (cb: (event: TerminalEvent) => void): (() => void) => {
     const listener = (_e: IpcRendererEvent, event: TerminalEvent): void => cb(event)
     ipcRenderer.on('terminal:event', listener)

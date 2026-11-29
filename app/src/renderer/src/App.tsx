@@ -31,6 +31,7 @@ import ConversationSearch from './components/ConversationSearch'
 import { MarkdownBaseContext } from './components/RichBlocks'
 import { useConversationSearch } from './hooks/use-conversation-search'
 import ApprovalCard from './components/ApprovalCard'
+import LoginDialog from './components/LoginDialog'
 import ArtifactSidebar from './components/ArtifactSidebar'
 import WorkspaceDialogs from './components/WorkspaceDialogs'
 import AppOverlays from './components/AppOverlays'
@@ -217,6 +218,8 @@ export default function App() {
   const [tabMenu, setTabMenu] = useState(false)
   const [importing, setImporting] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  /** 로그인 창. `retry` 면 로그인 필요로 멈춘 세션에서 연 것 — 성공하면 마지막 지시를 다시 보낸다. */
+  const [loginRequest, setLoginRequest] = useState<{ runnerId?: string; retry?: boolean }>()
   const [appUpdate, setAppUpdate] = useState<AppUpdateState>()
   const [checkpoint, setCheckpoint] = useState<CheckpointDraft>()
   const [worktreeOpen, setWorktreeOpen] = useState<string>()
@@ -1404,15 +1407,16 @@ export default function App() {
                 <KeyRound className="h-4 w-4 text-yellow" />
                 <span className="text-sm font-semibold text-text">로그인이 필요합니다</span>
               </div>
-              <div className="mb-2 text-[12px] text-subtext1">
-                이 실행 환경의 CLI가 인증되지 않았습니다. 아래 명령을 터미널에서 실행해
-                로그인한 뒤 다시 시도하세요.
+              <div className="mb-2.5 text-[12px] text-subtext1">
+                이 실행 환경의 CLI가 인증되지 않았습니다. 앱 안에서 로그인한 뒤 같은 지시를 다시 보낼 수 있습니다.
               </div>
-              <code className="block rounded-md bg-crust px-2.5 py-2 font-mono text-[12px] text-yellow">
-                {activeRunner?.kind === 'wsl'
-                  ? `wsl -d ${activeRunner.distro} -- ${activeRunner.executable} /login`
-                  : `${activeRunner?.executable ?? 'claude'} /login`}
-              </code>
+              <button
+                type="button"
+                onClick={() => setLoginRequest({ runnerId: selected?.runnerId ?? activeRunnerId, retry: true })}
+                className="flex items-center gap-1.5 rounded-md bg-yellow/20 px-3 py-1.5 text-[12px] font-medium text-yellow hover:bg-yellow/30"
+              >
+                <KeyRound className="h-3.5 w-3.5" /> 앱에서 로그인
+              </button>
             </div>
           )}
 
@@ -1597,6 +1601,10 @@ export default function App() {
         onDefaultRunnerChange={changeDefaultRunner}
         onWorktreeIntegrationModeChange={changeWorktreeIntegrationMode}
         onCloseSettings={() => setSettingsOpen(false)}
+        onOpenLogin={() => {
+          setSettingsOpen(false)
+          setLoginRequest({ runnerId: defaultRunnerId })
+        }}
         importing={importing}
         projects={projects}
         agents={agents}
@@ -1623,6 +1631,23 @@ export default function App() {
         onSaveAnnotation={(index, url) => void saveAnnotation(index, url)}
         dragOver={dragOver}
       />
+
+      {loginRequest && (
+        <LoginDialog
+          runners={usableRunners}
+          initialRunnerId={loginRequest.runnerId}
+          root={active ?? undefined}
+          onClose={() => setLoginRequest(undefined)}
+          onRetry={
+            loginRequest.retry
+              ? () => {
+                  const last = view.entries.filter((entry) => entry.kind === 'user').at(-1)?.text
+                  if (last) submit(last)
+                }
+              : undefined
+          }
+        />
+      )}
 
       <SessionCompletionToasts
         items={completionToasts}

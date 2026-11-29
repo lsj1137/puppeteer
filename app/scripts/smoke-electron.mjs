@@ -70,6 +70,7 @@ function pass(payload) {
   settled = true
   clearTimeout(timer)
   console.log(`Electron smoke passed (${payload.runners.length} runner(s) detected, terminal: ${payload.terminal})`)
+  for (const item of payload.auth ?? []) console.log(`  auth ${item.id}: ${item.unknown ? 'unknown' : item.loggedIn ? 'logged in' : 'logged out'}${item.detail ? ` (${item.detail})` : ''}`)
   cleanup().finally(() => process.exit(0))
 }
 

@@ -679,3 +679,22 @@ export interface TerminalSnapshot {
 export type TerminalEvent =
   | { id: string; t: 'data'; data: string; end: number }
   | { id: string; t: 'exit'; exitCode: number }
+
+// ---------------------------------------------------------------------------
+// CLI 로그인 (로그인 창)
+// ---------------------------------------------------------------------------
+
+export interface AuthStatus {
+  loggedIn: boolean
+  /** 상태 명령이 없거나 실패해 판정하지 못했다 */
+  unknown?: boolean
+  /** 계정·방식 등 사람이 읽을 한 줄 */
+  detail?: string
+}
+
+export interface LoginOptions {
+  /** Claude: 구독(claude.ai, 기본) 또는 Anthropic Console(API 과금) */
+  method?: 'claudeai' | 'console'
+  /** Codex: 브라우저 대신 기기 코드로 인증 */
+  deviceAuth?: boolean
+}

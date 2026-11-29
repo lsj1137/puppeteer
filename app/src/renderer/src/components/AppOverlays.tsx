@@ -24,6 +24,7 @@ interface AppOverlaysProps {
   worktreeIntegrationMode: WorktreeIntegrationMode
   appUpdate?: AppUpdateState
   hasRunningSessions: boolean
+  onOpenLogin: () => void
   onToggleTheme: () => void
   onToggleNotify: (enabled: boolean) => void
   onDefaultRunnerChange: (runnerId: string) => void
@@ -55,6 +56,7 @@ export default function AppOverlays({
   worktreeIntegrationMode,
   appUpdate,
   hasRunningSessions,
+  onOpenLogin,
   onToggleTheme,
   onToggleNotify,
   onDefaultRunnerChange,
@@ -92,6 +94,7 @@ export default function AppOverlays({
           onWorktreeIntegrationModeChange={onWorktreeIntegrationModeChange}
           appUpdate={appUpdate}
           hasRunningSessions={hasRunningSessions}
+          onOpenLogin={onOpenLogin}
           onClose={onCloseSettings}
         />
       )}

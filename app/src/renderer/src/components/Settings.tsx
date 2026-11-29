@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bell, BellOff, Bot, Download, GitMerge, GitPullRequest, HelpCircle, ImagePlus, Keyboard, Maximize2, Moon, PanelBottom, PanelRight, RefreshCw, RotateCcw, Settings2, Sun, X } from 'lucide-react'
+import { Bell, BellOff, Bot, Download, GitMerge, GitPullRequest, HelpCircle, ImagePlus, Keyboard, Maximize2, Moon, PanelBottom, PanelRight, RefreshCw, RotateCcw, Settings2, Sun, X, KeyRound } from 'lucide-react'
 import type { DetectedRunner, WorktreeIntegrationMode } from '@shared/session'
 import { runnerEnvironmentLabel } from '@shared/runner'
 import type { AppUpdateState } from '@shared/app-update'
@@ -45,6 +45,7 @@ export default function Settings({
   onWorktreeIntegrationModeChange,
   appUpdate,
   hasRunningSessions,
+  onOpenLogin,
   onClose,
 }: {
   theme: 'dark' | 'light'
@@ -58,6 +59,7 @@ export default function Settings({
   onWorktreeIntegrationModeChange: (mode: WorktreeIntegrationMode) => void
   appUpdate?: AppUpdateState
   hasRunningSessions: boolean
+  onOpenLogin: () => void
   onClose: () => void
 }) {
   const [showHelp, setShowHelp] = useState(false)
@@ -229,6 +231,20 @@ export default function Settings({
                 ))}
               </select>
             )}
+          </Row>
+
+          <Row
+            label="CLI 로그인"
+            hint="Claude·Codex 계정을 이 앱 안에서 연결합니다. 로그인 상태도 여기서 확인합니다."
+          >
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              disabled={runners.length === 0}
+              className="flex items-center gap-1.5 rounded-md bg-base px-2.5 py-2 text-[12px] text-subtext1 hover:bg-surface0 hover:text-text disabled:opacity-40"
+            >
+              <KeyRound className="h-3.5 w-3.5 text-yellow" /> 로그인 상태 확인 · 로그인
+            </button>
           </Row>
 
           <Row
