@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { classifyImage } from './image-src'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import ReactMarkdown from 'react-markdown'
+import { classifyImage, protectImagePaths } from './image-src'
 
 describe('classifyImage', () => {
   it('외부 주소는 눌러야 불러오도록 remote 로 가린다', () => {
@@ -27,5 +30,29 @@ describe('classifyImage', () => {
     expect(classifyImage('data:image/png;base64,AAAA').kind).toBe('inline')
     expect(classifyImage('javascript:alert(1)').kind).toBe('invalid')
     expect(classifyImage('').kind).toBe('invalid')
+  })
+})
+
+describe('protectImagePaths', () => {
+  it('이미지 주소에서 문장부호 앞 백슬래시를 이스케이프해 지킨다', () => {
+    expect(protectImagePaths('![a](<C:\\dev\\cafe-rank\\_shots\\a.png>)')).toBe('![a](<C:\\dev\\cafe-rank\\\\_shots\\a.png>)')
+    expect(protectImagePaths('![a](C:\\x\\_y.png)')).toBe('![a](C:\\x\\\\_y.png)')
+  })
+
+  it('이미지 밖·인라인 코드·코드블록은 건드리지 않는다', () => {
+    const text = ['본문 \\_ 그대로', '`![a](C:\\x\\_y.png)`', '```', '![a](C:\\x\\_y.png)', '```'].join('\n')
+    expect(protectImagePaths(text)).toBe(text)
+  })
+
+  it('react-markdown 을 거친 뒤 원래 경로가 남는다', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        ReactMarkdown,
+        { urlTransform: (u: string) => u },
+        protectImagePaths('![a](<C:\\dev\\cafe-rank\\_shots\\a.png>)'),
+      ),
+    )
+    const src = /src="([^"]*)"/.exec(html)?.[1] ?? ''
+    expect(decodeURIComponent(src)).toBe('C:\\dev\\cafe-rank\\_shots\\a.png')
   })
 })

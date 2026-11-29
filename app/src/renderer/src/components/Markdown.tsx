@@ -1,5 +1,6 @@
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { protectImagePaths } from '../lib/image-src'
 import Code from './Code'
 import { ChatImage, MermaidBlock, SvgBlock } from './RichBlocks'
 
@@ -91,7 +92,7 @@ export default function Markdown({ children }: { children: string }) {
         components={components}
         urlTransform={(url, key) => (key === 'src' ? url : defaultUrlTransform(url))}
       >
-        {children}
+        {protectImagePaths(children)}
       </ReactMarkdown>
     </div>
   )
