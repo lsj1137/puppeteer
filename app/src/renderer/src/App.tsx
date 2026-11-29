@@ -702,6 +702,8 @@ export default function App() {
         setPaletteOpen((v) => !v)
         return
       }
+      // 터미널에서는 Ctrl+B·Ctrl+F 가 셸 키(커서 이동 등)다 — 앱이 가로채지 않는다.
+      if ((e.target as HTMLElement | null)?.closest?.('.xterm')) return
       if (e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyB') {
         e.preventDefault()
         toggleRail()

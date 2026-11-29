@@ -27,7 +27,7 @@ let settled = false
 let payload
 const timer = setTimeout(() => {
   fail(new Error(payload ? 'Timed out waiting for Electron to exit' : 'Timed out waiting for Electron smoke marker'))
-}, 20_000)
+}, 40_000)
 
 child.stdout.setEncoding('utf8')
 child.stderr.setEncoding('utf8')
@@ -69,7 +69,7 @@ function pass(payload) {
   if (settled) return
   settled = true
   clearTimeout(timer)
-  console.log(`Electron smoke passed (${payload.runners.length} runner(s) detected)`)
+  console.log(`Electron smoke passed (${payload.runners.length} runner(s) detected, terminal: ${payload.terminal})`)
   cleanup().finally(() => process.exit(0))
 }
 

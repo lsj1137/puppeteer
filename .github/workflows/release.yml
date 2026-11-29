@@ -142,6 +142,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # universal 빌드는 x64·arm64 앱을 합친다. npm 은 러너 아키텍처의 터미널(PTY) 바이너리만 받으므로
+      # 다른 쪽 것도 넣어 둔다 — 없으면 Intel Mac 에서 터미널 탭이 열리지 않는다.
+      - name: Add both macOS PTY binaries
+        run: |
+          version=$(node -p "require('./package.json').dependencies['@lydell/node-pty']")
+          npm install --no-save --force --ignore-scripts "@lydell/node-pty-darwin-x64@$version" "@lydell/node-pty-darwin-arm64@$version"
+
       - name: Verify
         run: npm run verify
 

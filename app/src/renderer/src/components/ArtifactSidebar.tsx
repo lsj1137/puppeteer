@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, File, FileDiff, Folder, GitBranch, GitCommitHorizontal, ListTree, Loader2, PackageOpen, PanelRightClose, PanelRightOpen, PanelTopClose, PanelTopOpen, RefreshCw, Search, Settings2, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, File, FileDiff, Folder, GitBranch, GitCommitHorizontal, ListTree, Loader2, PackageOpen, PanelRightClose, PanelRightOpen, PanelTopClose, PanelTopOpen, RefreshCw, Search, Settings2, SquareTerminal, X } from 'lucide-react'
 import type { ChangedFile, GitHistoryEntry, ProjectFileEntry, ProjectFilePreview, SessionWorktree, WorktreeStatus } from '@shared/session'
 import type { LayoutMode } from '../lib/layout-mode'
 import type { SessionView } from '../lib/session-view'
@@ -7,6 +7,9 @@ import { clampArtifactHeight, clampArtifactWidth } from '../lib/session-view'
 import { filterNumbered, highlightParts } from '../lib/text-search'
 import ArtifactPanel from './ArtifactPanel'
 import Code from './Code'
+import TerminalPanel from './TerminalPanel'
+
+type SidebarTab = 'instructions' | 'git' | 'artifacts' | 'files' | 'terminal'
 
 interface Props {
   /** 그리드 칸 — 가로는 우측 열, 세로는 대화 아래 행이다 */
@@ -58,12 +61,12 @@ export default function ArtifactSidebar({
   const resizeHint = `드래그로 ${portrait ? '높이' : '폭'} 조절 · 더블클릭으로 초기화`
   const expandHint = 'Artifacts 펼치기'
   /**
-   * 좁은 패널에서는 탭 글자를 지우고 아이콘만 남긴다. 넷을 글자까지 붙여 두면
+   * 좁은 패널에서는 탭 글자를 지우고 아이콘만 남긴다. 다섯을 글자까지 붙여 두면
    * 줄이 넘쳐 접기 버튼이 밀려난다. 세로는 폭이 창 전체라 해당 없다.
    */
-  const compactTabs = !portrait && width < 380
-  const [tab, setTab] = useState<'instructions' | 'git' | 'artifacts' | 'files'>(() =>
-    (localStorage.getItem('ws.sidebarTab') as 'instructions' | 'git' | 'artifacts' | 'files') || 'artifacts',
+  const compactTabs = !portrait && width < 460
+  const [tab, setTab] = useState<SidebarTab>(() =>
+    (localStorage.getItem('ws.sidebarTab') as SidebarTab) || 'artifacts',
   )
   const [files, setFiles] = useState<ProjectFileEntry[]>([])
   // 지시 기록 검색. 세션을 바꾸면 비운다 — 다른 세션의 검색어로 걸러진 목록은 헷갈린다.
@@ -134,7 +137,7 @@ export default function ArtifactSidebar({
     window.setTimeout(() => void reloadGit(), 150)
   }), [reloadGit, sessionId, tab])
 
-  const selectTab = (next: 'instructions' | 'git' | 'artifacts' | 'files'): void => {
+  const selectTab = (next: SidebarTab): void => {
     setTab(next)
     localStorage.setItem('ws.sidebarTab', next)
   }
@@ -282,6 +285,7 @@ export default function ArtifactSidebar({
           ['git', GitBranch, 'Git', changes.length],
           ['artifacts', PackageOpen, '아티팩트', view.artifacts.length],
           ['files', Folder, '파일', 0],
+          ['terminal', SquareTerminal, '터미널', 0],
         ] as const).filter(([id]) => id !== 'git' || gitRepository).map(([id, Icon, label, count]) => (
           <button
             key={id}
@@ -500,6 +504,7 @@ export default function ArtifactSidebar({
           )}
         </div>
       )}
+      {tab === 'terminal' && <TerminalPanel rootPath={rootPath} />}
       {tab === 'artifacts' && (
         <ArtifactPanel artifacts={view.artifacts} selectedId={selectedId} onSelect={onSelect} />
       )}

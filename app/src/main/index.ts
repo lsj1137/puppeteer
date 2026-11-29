@@ -20,7 +20,9 @@ import { APP_USER_MODEL_ID, initNotifications, setNotifyEnabled } from './notify
 import { applyUpdate, checkUpdate, fetchFromFile, fetchFromUrl } from './agent-fetch'
 import { AppUpdateManager } from './app-update'
 import type { StartSessionInput } from './session-manager'
+import { listShells, loadPty, shellEnv, TerminalManager } from './terminal'
 import type {
+  TerminalShell,
   AgentDef,
   ApprovalDecision,
   ApprovalMode,
@@ -65,6 +67,16 @@ protocol.registerSchemesAsPrivileged([
 ])
 /** 탐지된 WSL 배포판. `/tmp/...` 같은 WSL 경로 이미지를 찾을 때 쓴다. */
 let knownDistros: string[] = []
+
+const terminalShells = (): TerminalShell[] =>
+  listShells({ platform: process.platform, env: process.env, exists: existsSync, distros: knownDistros })
+const terminals = new TerminalManager(
+  (event) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('terminal:event', event)
+  },
+  () => loadPty(app.isPackaged ? process.resourcesPath : undefined),
+  terminalShells,
+)
 
 const smokeMode = process.env['AGENT_WORKSPACE_SMOKE'] === '1'
 const smokeUserData = process.env['AGENT_WORKSPACE_SMOKE_USER_DATA']
@@ -693,6 +705,20 @@ app.whenReady().then(() => {
       return { path, size: 0, reason: 'unreadable' as const }
     }
   })
+  // 터미널은 등록된 프로젝트·worktree 에서만 연다 — 렌더러가 임의 폴더에 셸을 띄우지 못하게.
+  ipcMain.handle('terminal:shells', async () => {
+    if (knownDistros.length === 0 && process.platform === 'win32') knownDistros = await listWslDistros()
+    return terminalShells()
+  })
+  ipcMain.handle('terminal:list', (_e, root: string) => terminals.list(root))
+  ipcMain.handle('terminal:create', (_e, root: string, shellId: string | undefined, cols: number, rows: number) => {
+    assertProjectRoot(root)
+    return terminals.create(root, shellId, cols, rows)
+  })
+  ipcMain.handle('terminal:snapshot', (_e, id: string) => terminals.snapshot(id))
+  ipcMain.on('terminal:write', (_e, id: string, data: string) => terminals.write(id, data))
+  ipcMain.on('terminal:resize', (_e, id: string, cols: number, rows: number) => terminals.resize(id, cols, rows))
+  ipcMain.handle('terminal:close', (_e, id: string) => terminals.close(id))
   ipcMain.handle('project:gitHistory', (_e, path: string, limit?: number) =>
     gitHistory(path, limit),
   )
@@ -767,7 +793,7 @@ app.whenReady().then(() => {
   )
 
   const win = createWindow(
-    () => sessions.activeWorkCount(),
+    () => sessions.activeWorkCount() + terminals.activeCount(),
     () => { db.discardOpenApprovals() },
   )
   if (!smokeMode && app.isPackaged) {
@@ -779,10 +805,21 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow(
-        () => sessions.activeWorkCount(),
+        () => sessions.activeWorkCount() + terminals.activeCount(),
         () => { db.discardOpenApprovals() },
       )
     }
+  })
+})
+
+// 셸이 끝난 뒤에 앱을 끈다 — 살아 있는 conpty 를 둔 채 끄면 Windows 에서 앱이 비정상 종료한다.
+let terminalsClosed = false
+app.on('before-quit', (event) => {
+  if (terminalsClosed || terminals.activeCount() === 0) return
+  event.preventDefault()
+  void terminals.closeAll().finally(() => {
+    terminalsClosed = true
+    app.quit()
   })
 })
 
@@ -794,9 +831,11 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
   try {
     await waitForRenderer(win)
     const runners = await detectRunners()
+    const terminal = await smokeTerminal()
     console.log(
       `AGENT_WORKSPACE_SMOKE ${JSON.stringify({
         ok: true,
+        terminal,
         runners: runners.map((r) => ({
           id: r.id,
           kind: r.kind,
@@ -815,6 +854,52 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
     )
     app.exit(1)
   }
+}
+
+/**
+ * 터미널 탭의 PTY 가 실제 Electron 에서 뜨는지 본다. 네이티브 바이너리라 단위 테스트로는 못 잡는다 —
+ * 플랫폼 패키지가 빠졌거나 Electron 과 안 맞으면 여기서 실패한다. 입력 줄에도 표지가 찍히므로
+ * 셸이 계산해야 나오는 문자열로 확인한다.
+ */
+async function smokeTerminal(): Promise<string> {
+  const shell = terminalShells()[0]
+  if (!shell) throw new Error('terminal: no shell found')
+  const pty = loadPty(app.isPackaged ? process.resourcesPath : undefined)(shell.file, shell.args, {
+    name: 'xterm-256color',
+    cols: 80,
+    rows: 24,
+    cwd: app.getPath('temp'),
+    env: shellEnv(process.env),
+  })
+  const command = process.platform === 'win32' ? "echo ('pty-smoke' + '-ok')\r" : 'echo pty-smoke"-ok"\r'
+  let exited = false
+  const exit = new Promise<void>((resolve) => pty.onExit(() => {
+    exited = true
+    resolve()
+  }))
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let output = ''
+      const timer = setTimeout(() => reject(new Error(`terminal: no output from ${shell.label}: ${JSON.stringify(output.slice(-200))}`)), 15_000)
+      pty.onData((data) => {
+        output += data
+        if (/pty-smoke-ok/.test(output.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, ''))) {
+          clearTimeout(timer)
+          resolve()
+        }
+      })
+      void exit.then(() => {
+        clearTimeout(timer)
+        reject(new Error(`terminal: ${shell.label} exited early`))
+      })
+      setTimeout(() => pty.write(command), 500)
+    })
+  } finally {
+    // 끝나기를 기다린다 — 셸이 살아 있는 채로 앱이 꺼지면 Windows conpty 가 프로세스를 함께 죽인다.
+    if (!exited) pty.kill()
+    await Promise.race([exit, new Promise((resolve) => setTimeout(resolve, 3000))])
+  }
+  return shell.label
 }
 
 async function runE2E(win: BrowserWindow, sessions: SessionManager): Promise<void> {

@@ -31,6 +31,10 @@ import type {
   SessionDeleteResult,
   StoredEvent,
   StoredProject,
+  TerminalEvent,
+  TerminalInfo,
+  TerminalShell,
+  TerminalSnapshot,
   ReportFacts,
   StoredSession,
   WorktreeCommitResult,
@@ -315,6 +319,19 @@ const api = {
     const listener = (_e: IpcRendererEvent, envelope: SessionEventEnvelope): void => cb(envelope)
     ipcRenderer.on('session:event', listener)
     return () => ipcRenderer.off('session:event', listener)
+  },
+  terminalShells: (): Promise<TerminalShell[]> => ipcRenderer.invoke('terminal:shells'),
+  listTerminals: (root: string): Promise<TerminalInfo[]> => ipcRenderer.invoke('terminal:list', root),
+  createTerminal: (root: string, shellId: string | undefined, cols: number, rows: number): Promise<TerminalInfo> =>
+    ipcRenderer.invoke('terminal:create', root, shellId, cols, rows),
+  terminalSnapshot: (id: string): Promise<TerminalSnapshot | undefined> => ipcRenderer.invoke('terminal:snapshot', id),
+  writeTerminal: (id: string, data: string): void => ipcRenderer.send('terminal:write', id, data),
+  resizeTerminal: (id: string, cols: number, rows: number): void => ipcRenderer.send('terminal:resize', id, cols, rows),
+  closeTerminal: (id: string): Promise<void> => ipcRenderer.invoke('terminal:close', id),
+  onTerminalEvent: (cb: (event: TerminalEvent) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, event: TerminalEvent): void => cb(event)
+    ipcRenderer.on('terminal:event', listener)
+    return () => ipcRenderer.off('terminal:event', listener)
   },
 }
 

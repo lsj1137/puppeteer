@@ -644,3 +644,38 @@ export interface CheckpointDraft {
   /** 편집 가능한 본문 (마크다운) */
   body: string
 }
+
+// ---------------------------------------------------------------------------
+// 터미널 (Artifacts 패널의 «터미널» 탭)
+// ---------------------------------------------------------------------------
+
+/** 터미널로 띄울 수 있는 셸. 이 PC 에서 찾은 것만 목록에 오른다. */
+export interface TerminalShell {
+  id: string
+  label: string
+  file: string
+  args: string[]
+}
+
+export interface TerminalInfo {
+  id: string
+  /** 터미널을 연 작업 폴더(프로젝트 또는 worktree) */
+  root: string
+  shellId: string
+  label: string
+  /** 셸이 아니라 로그인 등 명령 하나를 띄운 것. 터미널 탭 목록에는 나오지 않는다. */
+  purpose?: 'login'
+  /** 셸이 끝났으면 종료 코드. 끝난 터미널도 닫기 전까지 출력은 남는다. */
+  exitCode?: number
+}
+
+/** 다시 붙을 때 받는 지금까지의 출력. `end` 는 누적 길이 — 이보다 앞선 실시간 조각은 버린다. */
+export interface TerminalSnapshot {
+  info: TerminalInfo
+  buffer: string
+  end: number
+}
+
+export type TerminalEvent =
+  | { id: string; t: 'data'; data: string; end: number }
+  | { id: string; t: 'exit'; exitCode: number }
