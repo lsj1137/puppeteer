@@ -62,13 +62,14 @@ afterEach(async () => {
 })
 
 describe('worktree merge', () => {
+  // 파일의 첫 테스트라 git 첫 실행 비용을 떠안는다. 전체 테스트를 동시에 돌리면 로컬에서 20초를 넘겼다.
   it('detects when a persisted worktree is no longer registered in the origin', async () => {
     const { origin, worktreePath } = await fixture()
 
     await expect(worktreeConnection(origin, worktreePath)).resolves.toBe('connected')
     await git(origin, ['worktree', 'remove', worktreePath])
     await expect(worktreeConnection(origin, worktreePath)).resolves.toBe('detached')
-  })
+  }, 60_000)
 
   it('treats a missing worktree folder as detached even when the origin is unavailable', async () => {
     const root = await mkdtemp(join(tmpdir(), 'agent-workspace-missing-worktree-'))
