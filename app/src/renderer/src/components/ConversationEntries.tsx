@@ -151,6 +151,17 @@ export default function ConversationEntries({
  * 사용자 입력. 50줄을 넘으면 앞부분만 보이게 접는다.
  * 글자는 DOM 에 그대로 두고 높이만 자른다 — 대화 찾기가 접힌 부분도 찾고, 찾으면 `REVEAL_EVENT` 로 편다.
  */
+/**
+ * 접힌 입력의 끝을 흐린다. 색을 덮는 그라데이션은 반투명 말풍선 배경과 색이 어긋나 띠처럼 보였다 —
+ * 글자 자체를 투명하게 지우는 마스크라 배경과 상관없이 자연스럽다.
+ */
+const FADE = 'linear-gradient(to bottom, #000 calc(100% - 4.5rem), transparent)'
+const COLLAPSED_STYLE = {
+  maxHeight: `${PREVIEW_LINES * 1.25}rem`,
+  maskImage: FADE,
+  WebkitMaskImage: FADE,
+} as const
+
 function UserMessage({ id, text }: { id: string; text: string }) {
   const long = isLongInput(text)
   const [open, setOpen] = useState(false)
@@ -174,15 +185,12 @@ function UserMessage({ id, text }: { id: string; text: string }) {
       <div
         ref={body}
         {...(collapsed ? { [COLLAPSED_ATTR]: 'true' } : {})}
-        style={collapsed ? { maxHeight: `${PREVIEW_LINES * 1.25}rem` } : undefined}
-        className={`relative min-w-0 max-w-full whitespace-pre-wrap break-words text-sm leading-5 text-text [overflow-wrap:anywhere] ${
+        style={collapsed ? COLLAPSED_STYLE : undefined}
+        className={`min-w-0 max-w-full whitespace-pre-wrap break-words text-sm leading-5 text-text [overflow-wrap:anywhere] ${
           collapsed ? 'overflow-hidden' : ''
         }`}
       >
         {text}
-        {collapsed && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-surface0 to-transparent" />
-        )}
       </div>
       {long && (
         <button
