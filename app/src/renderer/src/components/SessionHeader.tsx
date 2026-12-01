@@ -205,7 +205,10 @@ export default function SessionHeader({
                 beginRename(session)
               }}
               title={session.title ?? ''}
-              className={`group flex min-w-9 max-w-[220px] flex-1 cursor-pointer items-center gap-1.5 rounded-t-lg py-1.5 pl-3 pr-1.5 text-[13px] transition-[flex-basis,flex-grow,max-width] duration-200 ease-out ${
+              className={`group flex max-w-[220px] flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-t-lg py-1.5 pl-3 pr-1.5 text-[13px] transition-[flex-basis,flex-grow,max-width] duration-200 ease-out ${
+                // 선택된 탭은 버튼 3개를 늘 보여 준다. 다른 탭처럼 줄어들면 버튼이 탭 밖으로 튀어나왔다.
+                active ? 'min-w-[8.5rem]' : 'min-w-9'
+              } ${
                 dropSessionId === session.id ? 'ring-1 ring-inset ring-sapphire/70' : ''
               } ${draggingSessionId === session.id ? 'opacity-50' : ''} ${
                 active ? 'bg-base text-text' : 'text-subtext0 hover:bg-surface0/60'
