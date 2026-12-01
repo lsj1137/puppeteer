@@ -121,6 +121,8 @@ export default function SessionHeader({
   const [sessionTitleDraft, setSessionTitleDraft] = useState('')
   const [draggingSessionId, setDraggingSessionId] = useState<string>()
   const [dropSessionId, setDropSessionId] = useState<string>()
+  /** 마우스를 올린 탭과, 제목이 다 보이는 데 필요한 폭 */
+  const [peek, setPeek] = useState<{ id: string; width: number }>()
 
   const beginRename = (session: StoredSession): void => {
     setEditingSessionId(session.id)
@@ -150,6 +152,7 @@ export default function SessionHeader({
           <MessageSquarePlus className="h-4 w-4" />
         </button>
 
+        {/* 탭이 많아 제목이 잘리면, 마우스를 올린 탭이 제목이 다 보일 만큼 펼쳐지고 나머지가 좁아진다. */}
         {visibleTabs.map((session) => {
           const active = session.id === activeSessionId
           const live = running.some((item) => item.id === session.id)
@@ -186,13 +189,23 @@ export default function SessionHeader({
                 setDraggingSessionId(undefined)
                 setDropSessionId(undefined)
               }}
+              onMouseEnter={(event) => {
+                const tab = event.currentTarget
+                // 버튼이 group-hover 로 나타난 뒤에 재야 그 폭까지 셈에 든다
+                requestAnimationFrame(() => {
+                  const width = tabWidthToFit(tab)
+                  setPeek(width ? { id: session.id, width } : undefined)
+                })
+              }}
+              onMouseLeave={() => setPeek(undefined)}
+              style={peek?.id === session.id ? { flex: `0 0 ${peek.width}px`, maxWidth: peek.width } : undefined}
               onClick={() => onOpenSession(session.id)}
               onDoubleClick={(event) => {
                 event.stopPropagation()
                 beginRename(session)
               }}
               title={session.title ?? ''}
-              className={`group flex min-w-0 max-w-[220px] flex-1 cursor-pointer items-center gap-1.5 rounded-t-lg py-1.5 pl-3 pr-1.5 text-[13px] ${
+              className={`group flex min-w-9 max-w-[220px] flex-1 cursor-pointer items-center gap-1.5 rounded-t-lg py-1.5 pl-3 pr-1.5 text-[13px] transition-[flex-basis,flex-grow,max-width] duration-200 ease-out ${
                 dropSessionId === session.id ? 'ring-1 ring-inset ring-sapphire/70' : ''
               } ${draggingSessionId === session.id ? 'opacity-50' : ''} ${
                 active ? 'bg-base text-text' : 'text-subtext0 hover:bg-surface0/60'
@@ -220,7 +233,7 @@ export default function SessionHeader({
                   className="min-w-0 flex-1 rounded bg-crust/70 px-1.5 py-0.5 text-[12px] text-text outline-none ring-1 ring-sapphire/60"
                 />
               ) : (
-                <span className="flex-1 truncate">{session.title || '새 세션'}</span>
+                <span data-tab-title className="flex-1 truncate">{session.title || '새 세션'}</span>
               )}
               {editingSessionId !== session.id && (
                 <button
@@ -230,7 +243,7 @@ export default function SessionHeader({
                   }}
                   title="세션 이름 변경"
                   className={`rounded p-0.5 text-overlay1 hover:bg-surface0 hover:text-text ${
-                    active ? '' : 'invisible group-hover:visible'
+                    active ? '' : 'hidden group-hover:block'
                   }`}
                 >
                   <Pencil className="h-3 w-3" />
@@ -244,7 +257,7 @@ export default function SessionHeader({
                   }}
                   title="세션 숨기기"
                   className={`rounded p-0.5 text-overlay1 hover:bg-surface0 hover:text-subtext1 ${
-                    active ? '' : 'invisible group-hover:visible'
+                    active ? '' : 'hidden group-hover:block'
                   }`}
                 >
                   <EyeOff className="h-3 w-3" />
@@ -257,7 +270,7 @@ export default function SessionHeader({
                 }}
                 title="세션 삭제"
                 className={`rounded p-0.5 text-overlay1 hover:bg-red/20 hover:text-red ${
-                  active ? '' : 'invisible group-hover:visible'
+                  active ? '' : 'hidden group-hover:block'
                 }`}
               >
                 <X className="h-3 w-3" />
@@ -962,4 +975,22 @@ export function ComposerSettings({
       )}
     </div>
   )
+}
+
+/** 펼친 탭의 최대 폭. 이보다 긴 제목은 펼쳐도 잘리고 툴팁으로 본다. */
+const PEEK_MAX = 340
+
+/** 제목이 잘린 탭이 다 보이는 데 필요한 폭. 이미 다 보이면 undefined — 괜히 옆 탭을 밀지 않는다. */
+function tabWidthToFit(tab: HTMLElement): number | undefined {
+  const title = tab.querySelector<HTMLElement>('[data-tab-title]')
+  if (!title || title.scrollWidth <= title.clientWidth) return undefined
+  // 탭 폭에서 빼고 더하는 식은 좁은 탭에서 버튼이 넘쳐 몇 px 씩 모자랐다. 구성 요소를 하나씩 더한다.
+  const style = getComputedStyle(tab)
+  const children = [...tab.children] as HTMLElement[]
+  const others = children
+    .filter((child) => child !== title)
+    .reduce((sum, child) => sum + child.getBoundingClientRect().width, 0)
+  const gaps = (parseFloat(style.columnGap) || 0) * Math.max(0, children.length - 1)
+  const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+  return Math.min(PEEK_MAX, Math.ceil(padding + others + gaps + title.scrollWidth + 1))
 }
