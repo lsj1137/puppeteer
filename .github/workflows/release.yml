@@ -112,11 +112,15 @@ jobs:
             "dist_electron/Puppeteer-$version-Setup-x64.exe.blockmap",
             "dist_electron/latest.yml"
           )
+          # 본문은 docs/진행상황.md 의 그 버전 절이다. --generate-notes 는 PR 없이 올리는 저장소라
+          # «Full Changelog» 한 줄뿐이어서 앱 설정의 패치노트가 비어 보였다.
+          node scripts/release-notes.mjs $version | Out-File -Encoding utf8 release-notes.md
           gh release view $env:GITHUB_REF_NAME *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:GITHUB_REF_NAME @assets --clobber
+            gh release edit $env:GITHUB_REF_NAME --notes-file release-notes.md
           } else {
-            gh release create $env:GITHUB_REF_NAME @assets --verify-tag --generate-notes --title "Puppeteer $env:GITHUB_REF_NAME"
+            gh release create $env:GITHUB_REF_NAME @assets --verify-tag --notes-file release-notes.md --title "Puppeteer $env:GITHUB_REF_NAME"
           }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

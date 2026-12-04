@@ -28,3 +28,15 @@ function decodeEntities(value: string): string {
     return named[body.toLowerCase()] ?? entity
   })
 }
+
+/**
+ * GitHub 자동 노트의 «Full Changelog: 링크» 줄을 뺀다. 그 줄만 있던 옛 릴리스는 빈 노트로 보고 숨긴다.
+ */
+export function withoutChangelogLink(text: string): string | undefined {
+  const kept = text
+    .split('\n')
+    .filter((line) => !/^\s*\**\s*Full Changelog\b/i.test(line))
+    .join('\n')
+    .trim()
+  return kept || undefined
+}

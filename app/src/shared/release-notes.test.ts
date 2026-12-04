@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { releaseNotesToText } from './release-notes'
+import { releaseNotesToText, withoutChangelogLink } from './release-notes'
 
 describe('releaseNotesToText', () => {
   it('keeps plain release notes unchanged', () => {
@@ -22,5 +22,16 @@ describe('releaseNotesToText', () => {
 
   it('decodes common and numeric HTML entities', () => {
     expect(releaseNotesToText('<p>A &amp; B &#35;1 &#x1F680;</p>')).toBe('A & B #1 🚀')
+  })
+})
+
+describe('withoutChangelogLink', () => {
+  it('hides notes that only carry the generated changelog link', () => {
+    expect(withoutChangelogLink('Full Changelog: https://github.com/a/b/compare/v1...v2')).toBeUndefined()
+    expect(withoutChangelogLink('**Full Changelog**: https://x')).toBeUndefined()
+  })
+
+  it('keeps real notes and drops only the link line', () => {
+    expect(withoutChangelogLink('## 고친 것\n본문\n\nFull Changelog: https://x')).toBe('## 고친 것\n본문')
   })
 })

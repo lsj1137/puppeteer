@@ -323,8 +323,15 @@ export default function Settings({
                 </div>
               )}
               {appUpdate?.releaseNotes && (
-                <div className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap text-[11px] leading-relaxed text-overlay1">
-                  {appUpdate.releaseNotes}
+                <div className="mt-2">
+                  <div className="mb-1 text-[11px] font-medium text-subtext1">
+                    {appUpdate.phase === 'up-to-date'
+                      ? `현재 버전(v${appUpdate.currentVersion}) 변경 사항`
+                      : `v${appUpdate.availableVersion ?? ''} 변경 사항`}
+                  </div>
+                  <div className="max-h-48 overflow-auto overscroll-contain whitespace-pre-wrap rounded-md bg-crust/50 px-2.5 py-2 text-[11px] leading-relaxed text-overlay1">
+                    {appUpdate.releaseNotes}
+                  </div>
                 </div>
               )}
             </div>

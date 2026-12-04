@@ -2,15 +2,15 @@ import { app, BrowserWindow } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import type { UpdateInfo } from 'builder-util-runtime'
 import type { AppUpdateState } from '@shared/app-update'
-import { releaseNotesToText } from '@shared/release-notes'
+import { releaseNotesToText, withoutChangelogLink } from '@shared/release-notes'
 
 function releaseNotes(info: UpdateInfo): string | undefined {
-  if (typeof info.releaseNotes === 'string') return releaseNotesToText(info.releaseNotes)
+  if (typeof info.releaseNotes === 'string') return withoutChangelogLink(releaseNotesToText(info.releaseNotes))
   if (!Array.isArray(info.releaseNotes)) return undefined
   const notes = info.releaseNotes
     .map((note) => note.note?.trim())
     .filter((note): note is string => Boolean(note))
-  return notes.length ? releaseNotesToText(notes.join('\n\n')) : undefined
+  return notes.length ? withoutChangelogLink(releaseNotesToText(notes.join('\n\n'))) : undefined
 }
 
 /** 패키징된 앱의 명시적 업데이트 흐름을 한곳에서 관리한다. */
@@ -36,11 +36,12 @@ export class AppUpdateManager {
         error: undefined,
       })
     })
-    autoUpdater.on('update-not-available', () => {
+    autoUpdater.on('update-not-available', (info) => {
       this.setState({
         phase: 'up-to-date',
         availableVersion: undefined,
-        releaseNotes: undefined,
+        // 최신이어도 지금 버전의 변경 사항은 보여 준다 — 업데이트 직후 무엇이 바뀌었는지 볼 곳이 여기뿐이다
+        releaseNotes: releaseNotes(info),
         percent: undefined,
         error: undefined,
       })
