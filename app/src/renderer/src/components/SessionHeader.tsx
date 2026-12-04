@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   Bot,
   CheckCircle2,
@@ -123,6 +123,22 @@ export default function SessionHeader({
   const [dropSessionId, setDropSessionId] = useState<string>()
   /** 마우스를 올린 탭과, 제목이 다 보이는 데 필요한 폭 */
   const [peek, setPeek] = useState<{ id: string; width: number }>()
+  const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(peekTimer.current), [])
+
+  /**
+   * 마우스가 탭 위에서 멈췄을 때만 펼친다. 닿자마자 펼치면 옆으로 지나가는 동안 탭들이 넓어졌다 좁아지며
+   * 커서 밑에서 미끄러져, 바로 옆 탭을 건너뛰게 됐다. 움직이는 동안엔 배치를 그대로 둔다.
+   */
+  function schedulePeek(id: string, tab: HTMLElement): void {
+    clearTimeout(peekTimer.current)
+    if (peek?.id === id) return
+    peekTimer.current = setTimeout(() => {
+      const width = tabWidthToFit(tab)
+      // 다 보이는 탭에서 멈추면 펼친 탭을 그대로 둔다 — 괜히 배치를 바꾸지 않는다
+      if (width) setPeek({ id, width })
+    }, PEEK_DELAY_MS)
+  }
 
   const beginRename = (session: StoredSession): void => {
     setEditingSessionId(session.id)
@@ -141,7 +157,14 @@ export default function SessionHeader({
         Worktree)이 화면 밖으로 밀려 사라진다 — `shrink-0` 는 «줄이지 않는다» 일 뿐
         «밀리지 않는다» 가 아니다.
       */}
-      <div ref={tabBarRef} className="flex min-w-0 flex-1 items-end gap-0.5 overflow-hidden">
+      <div
+        ref={tabBarRef}
+        onMouseLeave={() => {
+          clearTimeout(peekTimer.current)
+          setPeek(undefined)
+        }}
+        className="flex min-w-0 flex-1 items-end gap-0.5 overflow-hidden"
+      >
         <button
           onClick={onNewSession}
           title="새 세션"
@@ -189,15 +212,9 @@ export default function SessionHeader({
                 setDraggingSessionId(undefined)
                 setDropSessionId(undefined)
               }}
-              onMouseEnter={(event) => {
-                const tab = event.currentTarget
-                // 버튼이 group-hover 로 나타난 뒤에 재야 그 폭까지 셈에 든다
-                requestAnimationFrame(() => {
-                  const width = tabWidthToFit(tab)
-                  setPeek(width ? { id: session.id, width } : undefined)
-                })
-              }}
-              onMouseLeave={() => setPeek(undefined)}
+              // 움직일 때마다 타이머를 다시 건다 → 멈춘 뒤에야 펼쳐진다. 펼친 탭은 막대를 벗어날 때 접는다.
+              onMouseMove={(event) => schedulePeek(session.id, event.currentTarget)}
+              onMouseLeave={() => clearTimeout(peekTimer.current)}
               style={peek?.id === session.id ? { flex: `0 0 ${peek.width}px`, maxWidth: peek.width } : undefined}
               onClick={() => onOpenSession(session.id)}
               onDoubleClick={(event) => {
@@ -979,6 +996,9 @@ export function ComposerSettings({
     </div>
   )
 }
+
+/** 탭 위에서 이만큼 멈춰야 펼친다 */
+const PEEK_DELAY_MS = 250
 
 /** 펼친 탭의 최대 폭. 이보다 긴 제목은 펼쳐도 잘리고 툴팁으로 본다. */
 const PEEK_MAX = 340
