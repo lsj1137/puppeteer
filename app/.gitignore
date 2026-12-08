@@ -14,3 +14,6 @@ dist_electron/
 *.dmg
 *.AppImage
 *.snap
+
+# CDP 화면 검사용 임시 스크립트(자동 커밋에 섞이지 않게)
+inspect-*.mjs
