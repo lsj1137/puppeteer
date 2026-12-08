@@ -4,7 +4,7 @@ import type { AuthStatus, DetectedRunner, LoginOptions } from '@shared/session'
 import { runnerEnvironmentLabel } from '@shared/runner'
 import { TerminalView } from './TerminalPanel'
 
-const PROVIDER_LABEL: Record<string, string> = { 'claude-cli': 'Claude', 'codex-cli': 'Codex' }
+const PROVIDER_LABEL: Record<string, string> = { 'claude-cli': 'Claude', 'codex-cli': 'Codex', 'gemini-cli': 'Gemini' }
 
 type Phase = 'checking' | 'idle' | 'running' | 'verifying'
 
@@ -189,7 +189,11 @@ export default function LoginDialog({ runners, initialRunnerId, root, onClose, o
                 </div>
               ) : phase !== 'running' && (
                 <div className="space-y-2">
-                  {runner?.provider === 'codex-cli' ? (
+                  {runner?.provider === 'gemini-cli' ? (
+                    <div className="rounded-md bg-base px-2.5 py-2 text-[12px] leading-relaxed text-subtext1">
+                      터미널에서 Gemini 를 띄웁니다. 인증 방식(Google 계정 또는 API 키)을 고르고 마친 뒤 창을 닫으세요.
+                    </div>
+                  ) : runner?.provider === 'codex-cli' ? (
                     <Choice
                       value={deviceAuth ? 'device' : 'browser'}
                       onChange={(value) => setDeviceAuth(value === 'device')}

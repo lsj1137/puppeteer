@@ -6,6 +6,7 @@ import ConfirmDialog from './ConfirmDialog'
 const PROVIDERS: { id: ProviderId; label: string }[] = [
   { id: 'claude-cli', label: 'Claude' },
   { id: 'codex-cli', label: 'Codex' },
+  { id: 'gemini-cli', label: 'Gemini' },
 ]
 
 const TEMPLATE = `이 에이전트가 맡을 역할과 작업 방식을 적습니다.

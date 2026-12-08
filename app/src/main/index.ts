@@ -745,7 +745,7 @@ app.whenReady().then(() => {
     const runner = await loginRunner(runnerId)
     const cwd = loginCwd(root)
     const { file, args } = loginCommand(runner, cwd, options)
-    return terminals.runCommand(cwd, `${runner.provider === 'codex-cli' ? 'Codex' : 'Claude'} 로그인`, file, args, cols, rows)
+    return terminals.runCommand(cwd, `${runner.provider === 'codex-cli' ? 'Codex' : runner.provider === 'gemini-cli' ? 'Gemini' : 'Claude'} 로그인`, file, args, cols, rows)
   })
   ipcMain.handle('terminal:snapshot', (_e, id: string) => terminals.snapshot(id))
   ipcMain.on('terminal:write', (_e, id: string, data: string) => terminals.write(id, data))

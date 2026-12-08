@@ -41,6 +41,7 @@ import { peekLayout } from '../lib/tab-peek'
 const PROVIDER_LABEL: Record<string, string> = {
   'claude-cli': 'Claude',
   'codex-cli': 'Codex',
+  'gemini-cli': 'Gemini',
   'claude-agent-sdk': 'Claude (SDK)',
 }
 
@@ -50,7 +51,9 @@ const runnerLabel = (runner: DetectedRunner): string =>
 const providerBadgeClass = (provider: string): string =>
   provider === 'codex-cli'
     ? 'bg-green/15 text-green'
-    : 'bg-mauve/15 text-mauve'
+    : provider === 'gemini-cli'
+      ? 'bg-sapphire/15 text-sapphire'
+      : 'bg-mauve/15 text-mauve'
 
 const RunnerIcon = ({ runner, className }: { runner: DetectedRunner; className?: string }) =>
   runner.kind === 'wsl' ? <Terminal className={className} /> : <Monitor className={className} />
@@ -80,7 +83,7 @@ interface SessionHeaderProps {
   onOpenWorktree: (sessionId: string) => void
   onCheckpoint: (sessionId: string) => void
 }
-const PROVIDER_ORDER = ['claude-cli', 'codex-cli', 'claude-agent-sdk']
+const PROVIDER_ORDER = ['claude-cli', 'codex-cli', 'gemini-cli', 'claude-agent-sdk']
 
 /** 세션 도구 모음에서 한 번에 하나만 열리는 오버레이 */
 type ComposerPanel = 'runner' | 'agent' | 'approval' | 'model' | 'commit'

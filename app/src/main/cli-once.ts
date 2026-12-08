@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import type { DetectedRunner } from '@shared/session'
 // 러너 실행 명령은 provider 공용이다(WSL·Windows 인용 규칙이 같다).
+import { geminiEnv } from './adapters/gemini-cli'
 import { buildRunnerCommand } from './adapters/claude-cli'
 import { isOllama, ollamaArgs, resolveModel as resolveOllamaModel, runnerEnv } from './ollama'
 
@@ -45,6 +46,24 @@ export function lastCodexMessage(out: string): string {
   return text || out
 }
 
+/** `gemini --output-format stream-json` 은 답변을 조각(delta)으로 흘린다. 이어 붙인 것이 최종 응답이다. */
+export function geminiAnswer(out: string): string {
+  let text = ''
+  for (const line of out.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('{')) continue
+    try {
+      const event = JSON.parse(trimmed) as { type?: string; role?: string; content?: string; delta?: boolean }
+      if (event.type === 'message' && event.role === 'assistant' && typeof event.content === 'string') {
+        text = event.delta ? text + event.content : event.content
+      }
+    } catch {
+      // 부분 줄은 건너뛴다
+    }
+  }
+  return text.trim() || out
+}
+
 const DISALLOWED = 'Bash Read Write Edit Glob Grep WebFetch WebSearch Task'
 
 export interface RunOnceOptions {
@@ -63,7 +82,12 @@ export async function runOnce(
   // 라우팅은 `haiku` 같은 별칭을 넘긴다. Ollama 에는 그런 모델이 없어 받아 둔 모델로 바꾼다.
   const model = isOllama(runner) ? await resolveOllamaModel(options.model) : options.model
   const codex = runner.provider === 'codex-cli'
-  const args = codex
+  const gemini = runner.provider === 'gemini-cli'
+  // 라우팅이 넘기는 `haiku` 같은 Claude 별칭은 Gemini 에 없다. gemini-* 이름일 때만 넘긴다.
+  const geminiModel = model && /^gemini-/i.test(model) ? model : undefined
+  const args = gemini
+    ? ['--output-format', 'stream-json', '--approval-mode', 'plan', ...(geminiModel ? ['--model', geminiModel] : [])]
+    : codex
     ? [
         'exec',
         '--json',
@@ -95,7 +119,7 @@ export async function runOnce(
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       windowsVerbatimArguments,
-      env: runnerEnv(runner, model),
+      env: gemini ? geminiEnv(runnerEnv(runner, model)) : runnerEnv(runner, model),
     })
     child.stdin?.on('error', () => {
       // 자식이 먼저 죽으면 EPIPE 가 난다. 종료 처리에서 이유를 낸다.
@@ -124,7 +148,7 @@ export async function runOnce(
         reject(new Error(err.trim().split('\n').pop() || `exit ${code}`))
         return
       }
-      resolve(codex ? lastCodexMessage(out) : claudeResult(out))
+      resolve(codex ? lastCodexMessage(out) : gemini ? geminiAnswer(out) : claudeResult(out))
     })
   })
 }

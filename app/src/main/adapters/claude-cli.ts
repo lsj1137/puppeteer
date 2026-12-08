@@ -30,6 +30,8 @@ export interface StartOptions {
   approvalMode?: ApprovalMode
   /** 작업 폴더 밖이지만 접근을 허용할 폴더(러너 경로). `--add-dir` 로 넘긴다. */
   addDirs?: string[]
+  /** 보조 run 처럼 읽기만 하는 실행. 도구 제한으로 막지 못하는 CLI(Gemini)는 읽기 전용 모드로 띄운다. */
+  readOnly?: boolean
 
   // ── 아래는 Codex 어댑터가 쓴다 (Claude 는 무시) ──
   /** 에이전트 지침 본문. --agents 가 없는 CLI 는 프롬프트 앞에 붙인다. */

@@ -138,7 +138,22 @@ function listClaude(runner: DetectedRunner): ModelChoices {
   }
 }
 
+/**
+ * Gemini 모델. CLI 가 목록 캐시 파일을 남기지 않아 `gemini --list-models`(0.72.1) 결과를 옮겨 둔다.
+ * 비워 두면(기본) CLI 의 `auto` 가 작업에 맞춰 고른다. 목록에 없는 이름은 직접 입력하면 된다.
+ */
+const GEMINI_MODELS: ModelOption[] = [
+  { value: 'gemini-3.1-pro-preview-customtools', label: 'Gemini 3.1 Pro (preview)' },
+  { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+  { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash (preview)' },
+  { value: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite' },
+  { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+]
+
 export function list(runner: DetectedRunner): ModelChoices {
+  if (runner.provider === 'gemini-cli') {
+    return { options: GEMINI_MODELS, note: '기본은 Gemini CLI 의 auto(작업에 맞춰 고름)입니다.' }
+  }
   if (runner.provider !== 'codex-cli') {
     return listClaude(runner)
   }

@@ -19,6 +19,7 @@ import { buildRunnerCommand, type RunnerCommand } from './adapters/claude-cli'
 const PACKAGES: Partial<Record<ProviderId, string>> = {
   'claude-cli': '@anthropic-ai/claude-code',
   'codex-cli': '@openai/codex',
+  'gemini-cli': '@google/gemini-cli',
 }
 
 const TIMEOUT_MS = 5 * 60_000

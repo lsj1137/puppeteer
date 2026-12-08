@@ -176,7 +176,7 @@ export interface PermissionDenial {
 // 실행 환경
 // ---------------------------------------------------------------------------
 
-export type ProviderId = 'claude-cli' | 'claude-agent-sdk' | 'codex-cli'
+export type ProviderId = 'claude-cli' | 'claude-agent-sdk' | 'codex-cli' | 'gemini-cli'
 
 export type RunnerKind = 'windows-native' | 'wsl' | 'posix' | 'custom'
 

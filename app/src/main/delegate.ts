@@ -16,12 +16,15 @@ const PROVIDER_ALIASES: Record<string, ProviderId> = {
   codex: 'codex-cli',
   gpt: 'codex-cli',
   'codex-cli': 'codex-cli',
+  gemini: 'gemini-cli',
+  'gemini-cli': 'gemini-cli',
 }
 
 /** 지침에 적는 이름 */
 const PROVIDER_LABEL: Partial<Record<ProviderId, string>> = {
   'claude-cli': 'claude',
   'codex-cli': 'codex',
+  'gemini-cli': 'gemini',
 }
 
 export function parseProvider(value: unknown): ProviderId | undefined {

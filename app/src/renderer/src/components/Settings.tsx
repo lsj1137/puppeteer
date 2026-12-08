@@ -29,6 +29,7 @@ function Hint({ text }: { text: string }): React.ReactElement {
 const PROVIDER_LABEL: Record<string, string> = {
   'claude-cli': 'Claude',
   'codex-cli': 'Codex',
+  'gemini-cli': 'Gemini',
   'claude-agent-sdk': 'Claude (SDK)',
 }
 
@@ -235,14 +236,14 @@ export default function Settings({
 
           <Row
             label="교차 위임"
-            hint="켠 프로젝트에서는 보조 Agent 를 다른 모델(Claude ↔ Codex)에 맡겨 교차 검토할 수 있습니다. 대화 내용이 두 모델 모두로 전달됩니다."
+            hint="켠 프로젝트에서는 보조 Agent 를 다른 모델(Claude·Codex·Gemini)에 맡겨 교차 검토할 수 있습니다. 대화 내용이 두 모델 모두로 전달됩니다."
           >
             <CrossProviderProjects />
           </Row>
 
           <Row
             label="CLI 로그인"
-            hint="Claude·Codex 계정을 이 앱 안에서 연결합니다. 로그인 상태도 여기서 확인합니다."
+            hint="Claude·Codex·Gemini 계정을 이 앱 안에서 연결합니다. 로그인 상태도 여기서 확인합니다."
           >
             <button
               type="button"

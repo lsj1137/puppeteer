@@ -249,6 +249,7 @@ const TAB_RESERVE = 44
 export function modelOfRunner(runnerId: string | null | undefined): string | undefined {
   const provider = runnerId?.replace(/:ollama$/, '').split(':').pop()
   if (provider === 'codex-cli') return 'Codex'
+  if (provider === 'gemini-cli') return 'Gemini'
   if (provider === 'claude-cli' || provider === 'claude-agent-sdk') return 'Claude'
   return undefined
 }

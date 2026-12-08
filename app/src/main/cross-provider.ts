@@ -1,14 +1,14 @@
 import type { DetectedRunner, ProviderId } from '@shared/session'
 
 /**
- * 보조 Agent 를 Lead 와 다른 모델(Claude ↔ Codex)에 맡기는 «교차 위임».
+ * 보조 Agent 를 Lead 와 다른 모델(Claude·Codex·Gemini)에 맡기는 «교차 위임».
  *
  * 프로젝트마다 켠다(기본 꺼짐). 켠 프로젝트에서만 위임 지침에 다른 모델을 알리고, 실행 때도 다시 확인한다.
  */
 export const CROSS_PROVIDER_SETTING = 'cross_provider_projects'
 
 /** 교차 위임에 쓸 수 있는 실행 환경 */
-export const CROSS_PROVIDERS: ProviderId[] = ['claude-cli', 'codex-cli']
+export const CROSS_PROVIDERS: ProviderId[] = ['claude-cli', 'codex-cli', 'gemini-cli']
 
 const key = (path: string): string => path.replace(/[\\/]+$/, '').replace(/\//g, '\\').toLowerCase()
 

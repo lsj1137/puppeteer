@@ -7,6 +7,7 @@ import ConfirmDialog from './ConfirmDialog'
 const PROVIDER_LABEL: Record<string, string> = {
   'claude-cli': 'Claude',
   'codex-cli': 'Codex',
+  'gemini-cli': 'Gemini',
   'claude-agent-sdk': 'Claude (SDK)',
 }
 

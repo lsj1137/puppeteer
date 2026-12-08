@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
+import { isWindowsInteropPath,
   codexPlatformDir,
   posixFallbackExecutables,
   posixShells,
@@ -56,5 +56,13 @@ describe('windowsFallbackExecutables', () => {
     expect(windowsFallbackExecutables('codex-cli', 'codex', 'C:\\Users\\me', 'x64', localAppData)).toContain(
       join(binDir, 'codex.exe'),
     )
+  })
+})
+
+describe('isWindowsInteropPath', () => {
+  it('skips Windows binaries that WSL finds through its interop PATH', () => {
+    expect(isWindowsInteropPath('/mnt/c/Users/me/AppData/Roaming/npm/gemini')).toBe(true)
+    expect(isWindowsInteropPath('/home/me/.local/bin/gemini')).toBe(false)
+    expect(isWindowsInteropPath('/usr/local/bin/codex')).toBe(false)
   })
 })

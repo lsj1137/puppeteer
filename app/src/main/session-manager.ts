@@ -33,6 +33,7 @@ import type {
 } from '@shared/session'
 import { ClaudeCliAdapter } from './adapters/claude-cli'
 import { CodexCliAdapter } from './adapters/codex-cli'
+import { GeminiCliAdapter } from './adapters/gemini-cli'
 import { ApprovalBroker } from './approval-broker'
 import { CROSS_PROVIDER_SETTING, CROSS_PROVIDERS, isCrossAllowed, parseCrossProjects, pickCrossRunner } from './cross-provider'
 import { accessDirs, approvalDirOf, hookCommand, toRunnerPath } from './paths'
@@ -114,7 +115,7 @@ export interface StartSessionInput {
 
 interface LiveSession {
   id: string
-  adapter: ClaudeCliAdapter | CodexCliAdapter
+  adapter: ClaudeCliAdapter | CodexCliAdapter | GeminiCliAdapter
   status: SessionStatus
   projectPath: string
   title: string
@@ -163,7 +164,7 @@ export class SessionManager {
   /** 세션이 마지막으로 쓴 실행 환경. 보조도 같은 환경에서 돌려야 한다. */
   private runners = new Map<string, DetectedRunner>()
   /** 실행 중인 보조 run. 세션을 중지하면 함께 끊는다. */
-  private subAdapters = new Map<string, ClaudeCliAdapter | CodexCliAdapter>()
+  private subAdapters = new Map<string, ClaudeCliAdapter | CodexCliAdapter | GeminiCliAdapter>()
   /** 보조가 도는 동안 사용자가 중지를 눌렀는지 */
   private delegationCancelled = new Set<string>()
   private broker: ApprovalBroker
@@ -317,10 +318,7 @@ export class SessionManager {
     this.broker.attach(leadRunId, id, approvalDir, prev?.approvalMode === 'auto')
 
     // provider 에 맞는 어댑터를 고른다. 이벤트 계약은 같다.
-    const adapter =
-      input.runner.provider === 'codex-cli'
-        ? new CodexCliAdapter((event) => this.onEvent(id, event, leadRunId))
-        : new ClaudeCliAdapter((event) => this.onEvent(id, event, leadRunId))
+    const adapter = createAdapter(input.runner, (event) => this.onEvent(id, event, leadRunId))
     this.runners.set(id, input.runner)
     this.sessions.set(id, {
       id,
@@ -1116,10 +1114,7 @@ export class SessionManager {
         finish(false, timeoutSummary)
       }, SUB_RUN_TIMEOUT_MS)
 
-      const adapter =
-        runner.provider === 'codex-cli'
-          ? new CodexCliAdapter((event) => onSubEvent(event))
-          : new ClaudeCliAdapter((event) => onSubEvent(event))
+      const adapter = createAdapter(runner, (event) => onSubEvent(event))
 
       const onSubEvent = (event: SessionEvent): void => {
         // 보조의 대화·도구 이벤트는 기록만 한다. 렌더러로 흘리면 Lead 가 말한 것처럼 보인다.
@@ -1169,6 +1164,7 @@ export class SessionManager {
           ...new Set([...(agent?.workspace.disallowedTools ?? []), ...SUB_RUN_DISALLOWED]),
         ],
         systemPrompt: SUB_RUN_INSTRUCTION,
+        readOnly: true,
       })
     }).finally(() => {
       this.subAdapters.delete(runId)
@@ -1546,6 +1542,16 @@ export function lastRateLimit(): RateLimitInfo | undefined {
  */
 function hookDirs(runner: DetectedRunner, approvalDir: string): string[] {
   return runner.provider === 'codex-cli' ? [approvalDir] : []
+}
+
+/** provider 에 맞는 어댑터. 이벤트 계약은 같다. */
+function createAdapter(
+  runner: DetectedRunner,
+  emit: (event: SessionEvent) => void,
+): ClaudeCliAdapter | CodexCliAdapter | GeminiCliAdapter {
+  if (runner.provider === 'codex-cli') return new CodexCliAdapter(emit)
+  if (runner.provider === 'gemini-cli') return new GeminiCliAdapter(emit)
+  return new ClaudeCliAdapter(emit)
 }
 
 /** 이 프로젝트·실행 환경에서 위임에 쓸 수 있는 Puppeteer 에이전트 이름 */

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { DetectedRunner } from '@shared/session'
-import { loginArgs, loginCommand, parseAuthStatus, statusArgs } from './login'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { geminiAuthStatus, loginArgs, loginCommand, parseAuthStatus, statusArgs } from './login'
 
 const runner = (over: Partial<DetectedRunner> = {}): DetectedRunner => ({
   id: 'win:claude-cli',
@@ -59,5 +62,34 @@ describe('parseAuthStatus', () => {
   it('Codex 는 종료 코드로 판정한다', () => {
     expect(parseAuthStatus(codex, 0, 'Logged in using ChatGPT\n', '')).toEqual({ loggedIn: true, detail: 'Logged in using ChatGPT' })
     expect(parseAuthStatus(codex, 1, 'Not logged in\n', '')).toMatchObject({ loggedIn: false })
+  })
+})
+
+describe('gemini login status', () => {
+  const home = (files: Record<string, unknown>): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'gemini-home-'))
+    mkdirSync(join(dir, '.gemini'))
+    for (const [name, value] of Object.entries(files)) writeFileSync(join(dir, '.gemini', name), JSON.stringify(value))
+    return dir
+  }
+
+  it('counts a chosen auth method as logged in (API keys may live in the OS keychain)', () => {
+    expect(geminiAuthStatus(home({ 'settings.json': { security: { auth: { selectedType: 'gemini-api-key' } } } }), {})).toEqual({
+      loggedIn: true,
+      detail: 'API 키',
+    })
+  })
+
+  it('prefers the active Google account and environment keys', () => {
+    expect(geminiAuthStatus(home({ 'google_accounts.json': { active: 'a@b.c', old: [] } }), {})).toMatchObject({ detail: 'a@b.c' })
+    expect(geminiAuthStatus(undefined, { GEMINI_API_KEY: 'x' })).toMatchObject({ loggedIn: true })
+  })
+
+  it('reports logged out when nothing is configured', () => {
+    expect(geminiAuthStatus(home({ 'google_accounts.json': { active: null, old: [] } }), {})).toEqual({ loggedIn: false })
+  })
+
+  it('opens plain gemini for login, which shows the auth picker', () => {
+    expect(loginArgs({ provider: 'gemini-cli' } as DetectedRunner)).toEqual([])
   })
 })

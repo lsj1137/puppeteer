@@ -110,7 +110,9 @@ async function detectWsl(provider: ProviderId, bin: string): Promise<DetectedRun
         { timeout: 15_000, windowsHide: true },
       )
       const executable = stdout.trim().split(/\r?\n/)[0]
-      if (!executable) continue
+      // WSL 은 Windows PATH 를 뒤에 붙인다. 배포판에 없으면 Windows 쪽 npm 래퍼(/mnt/c/…)가 잡히는데,
+      // WSL 의 node 로 돌면 깨진다(실측: Windows 에만 깐 gemini 가 WSL 에서 문법 오류로 죽음). 배포판 안 설치만 친다.
+      if (!executable || isWindowsInteropPath(executable)) continue
 
       // 이 배포판의 홈. Windows 쪽에서 파일을 직접 읽고 쓰려면 UNC 가 필요하다.
       const home = await wslHome(distro)
@@ -282,6 +284,7 @@ function codexDesktopAppBinDirs(localAppData?: string): string[] {
 const TARGETS: Array<{ provider: ProviderId; bin: string }> = [
   { provider: 'claude-cli', bin: 'claude' },
   { provider: 'codex-cli', bin: 'codex' },
+  { provider: 'gemini-cli', bin: 'gemini' },
 ]
 
 /**
@@ -320,4 +323,9 @@ export async function detectRunners(): Promise<DetectedRunner[]> {
   return withOllamaRunners(runners, (runner) =>
     runner.kind === 'wsl' ? wslReach.get(runner.distro ?? '') === true : host,
   )
+}
+
+/** WSL 안에서 보이는 Windows 쪽 경로(`/mnt/c/…`) */
+export function isWindowsInteropPath(path: string): boolean {
+  return /^\/mnt\/[a-z]\//i.test(path)
 }
