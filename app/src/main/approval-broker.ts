@@ -150,7 +150,7 @@ export class ApprovalBroker {
 
       w.seen.add(base)
 
-      const tool: string = hook.tool_name ?? 'unknown'
+      const tool: string = canonicalTool(hook.tool_name ?? 'unknown')
       const input = hook.tool_input ?? {}
       const cwd: string = hook.cwd ?? ''
 
@@ -194,6 +194,22 @@ export class ApprovalBroker {
       pending: false,
     }
   }
+}
+
+/**
+ * Gemini 도구 이름을 Claude 이름으로 맞춘다. 승인 카드·위험도 판정·«세션에서 허용» 이 모두 Claude 이름 기준이다.
+ * 입력 키(command·file_path·old_string …)는 이미 같다(실측).
+ */
+const GEMINI_TOOL: Record<string, string> = {
+  run_shell_command: 'Bash',
+  write_file: 'Write',
+  replace: 'Edit',
+  web_fetch: 'WebFetch',
+  google_web_search: 'WebSearch',
+}
+
+export function canonicalTool(name: string): string {
+  return GEMINI_TOOL[name] ?? name
 }
 
 /** 사전 권한 정책의 위험도 판정 */

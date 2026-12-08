@@ -32,6 +32,8 @@ export interface StartOptions {
   addDirs?: string[]
   /** 보조 run 처럼 읽기만 하는 실행. 도구 제한으로 막지 못하는 CLI(Gemini)는 읽기 전용 모드로 띄운다. */
   readOnly?: boolean
+  /** Gemini 승인 연동: 앱 전용 Gemini 홈과 거기 걸 훅 명령. 없으면 승인 훅 없이 돈다. */
+  gemini?: { home: string; hookCommand: string }
 
   // ── 아래는 Codex 어댑터가 쓴다 (Claude 는 무시) ──
   /** 에이전트 지침 본문. --agents 가 없는 CLI 는 프롬프트 앞에 붙인다. */

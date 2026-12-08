@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { ApprovalBroker, assessRisk } from './approval-broker'
+import { ApprovalBroker, assessRisk, canonicalTool } from './approval-broker'
 
 describe('assessRisk', () => {
   it('treats shell execution as high risk', () => {
@@ -98,5 +98,14 @@ describe('session approval mode', () => {
     broker.detachSession('session-9')
     vi.useRealTimers()
     rmSync(dir, { recursive: true, force: true })
+  })
+})
+
+describe('canonicalTool', () => {
+  it('maps Gemini tool names to the Claude names the approval card understands', () => {
+    expect(canonicalTool('run_shell_command')).toBe('Bash')
+    expect(canonicalTool('write_file')).toBe('Write')
+    expect(canonicalTool('replace')).toBe('Edit')
+    expect(canonicalTool('Bash')).toBe('Bash')
   })
 })

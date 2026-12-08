@@ -45,6 +45,21 @@ export function hookScriptHostPath(runner: DetectedRunner): string {
 }
 
 /**
+ * Gemini 승인 훅 명령(Windows). 승인 폴더는 인자가 아니라 환경변수로 받는다 — 앱 전용 Gemini 홈의 설정 파일 하나를
+ * 모든 세션이 같이 쓰기 때문이다(`gemini-home.ts`). WSL·macOS 의 Gemini 는 아직 승인 훅 없이 돈다.
+ */
+export function geminiHookCommand(runner: DetectedRunner): string | undefined {
+  if (runnerShell(runner, process.platform) === 'posix') return undefined
+  const base = app.isPackaged ? join(process.resourcesPath, 'hooks') : join(app.getAppPath(), 'resources', 'hooks')
+  return `powershell -NoProfile -ExecutionPolicy Bypass -File "${join(base, 'approve-gemini.ps1')}"`
+}
+
+/** 앱 전용 Gemini 홈(`GEMINI_CLI_HOME`) */
+export function geminiHomeDir(root = app.getPath('userData')): string {
+  return join(root, 'gemini-home')
+}
+
+/**
  * hook 실행 명령 문자열. Claude Code 는 이 문자열을 셸로 실행한다.
  * - WSL/macOS/Linux: 실행 비트에 기대지 않고 bash 로 직접 호출한다
  * - Windows: PowerShell -File

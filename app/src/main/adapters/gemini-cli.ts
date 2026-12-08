@@ -4,6 +4,8 @@ import type { Readable, Writable } from 'node:stream'
 import type { SessionEvent, SessionStatus } from '@shared/session'
 import { buildRunnerCommand, type StartOptions } from './claude-cli'
 import { buildCodexPrompt } from './codex-cli'
+import { prepareGeminiHome } from '../gemini-home'
+import { homedir } from 'node:os'
 
 /**
  * Gemini CLI 어댑터. `gemini --output-format stream-json` 의 JSONL 을 앱 이벤트로 정규화한다.
@@ -16,8 +18,10 @@ import { buildCodexPrompt } from './codex-cli'
  * - **비용(USD)을 주지 않는다.** `result.stats` 의 토큰만 싣는다.
  * - 사내 TLS 검사 프록시 뒤에서는 Node 가 회사 인증서를 믿지 않아 `generativelanguage.googleapis.com` 접속이
  *   `fetch failed`(SELF_SIGNED_CERT_IN_CHAIN)로 끊긴다. `--use-system-ca` 로 OS 인증서 저장소를 믿게 한다.
- * - 승인 훅을 세션 인자로 넘길 길이 없다. 승인 방식(`--approval-mode`)으로만 다룬다:
- *   자동 승인 세션은 `yolo`, 읽기 전용(보조 run)은 `plan`, 나머지는 `default`(헤드리스에서는 승인이 필요한 도구가 막힌다).
+ * - 승인 훅을 실행 인자로 받지 않는다. 앱 전용 Gemini 홈(`GEMINI_CLI_HOME`)의 설정 파일에 `BeforeTool` 훅을 걸고,
+ *   세션별 승인 폴더는 환경변수 `PP_GEMINI_APPROVAL_DIR` 로 넘긴다(`gemini-home.ts`, `approve-gemini.ps1`).
+ *   훅이 걸리면 CLI 자체 확인은 끄고(`yolo`) 훅이 앱 승인 카드로 묻는다 — Claude 의 bypass + PreToolUse 와 같은 구조다.
+ *   훅을 못 거는 환경(WSL 등)은 자동 승인 `yolo`, 그 밖은 `default`(헤드리스라 승인이 필요한 도구가 막힌다). 보조 run 은 `plan`.
  */
 export class GeminiCliAdapter {
   private child?: ChildProcessByStdio<Writable, Readable, Readable>
@@ -37,6 +41,22 @@ export class GeminiCliAdapter {
   start(opts: StartOptions): void {
     this.cwd = opts.cwd
     this.model = opts.model
+    let env = geminiEnv(process.env)
+    if (opts.gemini && opts.approvalDirHost) {
+      try {
+        prepareGeminiHome(opts.gemini.home, homedir(), opts.gemini.hookCommand)
+        env = {
+          ...env,
+          GEMINI_CLI_HOME: opts.gemini.home,
+          PP_GEMINI_APPROVAL_DIR: opts.approvalDirHost,
+          // 앱이 연 작업 폴더다. 신뢰 확인 화면을 띄울 수 없는 헤드리스라 신뢰로 둔다.
+          GEMINI_CLI_TRUST_WORKSPACE: 'true',
+        }
+      } catch (err) {
+        this.settle('failed', `Gemini 승인 설정을 준비하지 못했습니다: ${(err as Error).message}`)
+        return
+      }
+    }
     // 없는 폴더를 `--include-directories` 로 넘기면 Gemini 는 경고가 아니라 «critical error» 로 죽는다(실측:
     // 아직 안 만든 skills 폴더 하나로 세션이 시작도 못 함). Claude·Codex 는 무시한다. 있는 폴더만 넘긴다.
     // WSL 경로는 여기서 확인할 수 없어 그대로 둔다.
@@ -54,7 +74,7 @@ export class GeminiCliAdapter {
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
         windowsVerbatimArguments,
-        env: geminiEnv(process.env),
+        env,
       })
     } catch (err) {
       this.settle('failed', `실행 실패: ${(err as Error).message} (${command})`)
@@ -210,7 +230,7 @@ export class GeminiCliAdapter {
 }
 
 export function buildGeminiArgs(
-  opts: Pick<StartOptions, 'model' | 'resumeSessionId' | 'approvalMode' | 'addDirs' | 'readOnly'>,
+  opts: Pick<StartOptions, 'model' | 'resumeSessionId' | 'approvalMode' | 'addDirs' | 'readOnly' | 'gemini'>,
 ): string[] {
   const args = ['--output-format', 'stream-json', '--approval-mode', geminiApprovalMode(opts)]
   if (opts.model) args.push('--model', opts.model)
@@ -219,8 +239,10 @@ export function buildGeminiArgs(
   return args
 }
 
-export function geminiApprovalMode(opts: Pick<StartOptions, 'approvalMode' | 'readOnly'>): string {
+export function geminiApprovalMode(opts: Pick<StartOptions, 'approvalMode' | 'readOnly' | 'gemini'>): string {
   if (opts.readOnly) return 'plan'
+  // 훅이 앱 승인 카드로 묻는다. CLI 자체 확인까지 켜 두면 헤드리스라 묻지 못하고 막힌다.
+  if (opts.gemini) return 'yolo'
   return opts.approvalMode === 'auto' ? 'yolo' : 'default'
 }
 

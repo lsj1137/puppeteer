@@ -36,7 +36,7 @@ import { CodexCliAdapter } from './adapters/codex-cli'
 import { GeminiCliAdapter } from './adapters/gemini-cli'
 import { ApprovalBroker } from './approval-broker'
 import { CROSS_PROVIDER_SETTING, CROSS_PROVIDERS, isCrossAllowed, parseCrossProjects, pickCrossRunner } from './cross-provider'
-import { accessDirs, approvalDirOf, hookCommand, toRunnerPath } from './paths'
+import { accessDirs, approvalDirOf, geminiHomeDir, geminiHookCommand, hookCommand, toRunnerPath } from './paths'
 import * as library from './agent-library'
 import * as db from './db'
 import {
@@ -380,6 +380,7 @@ export class SessionManager {
       prompt,
       resumeSessionId: input.resumeCliSessionId,
       hookCommand: hookCommand(input.runner, approvalDir),
+      gemini: geminiApproval(input.runner),
       agentName: agent ? agentName : undefined,
       agentsJson: agent ? library.toCliAgents(agent) : undefined,
       agentPrompt: agent ? library.toPromptPrefix(agent) : undefined,
@@ -1147,6 +1148,7 @@ export class SessionManager {
         cwd,
         prompt: request.task,
         hookCommand: hookCommand(runner, approvalDir),
+        gemini: geminiApproval(runner),
         agentName: agent ? agent.name : undefined,
         agentsJson: agent ? library.toCliAgents(agent) : undefined,
         agentPrompt: agent ? library.toPromptPrefix(agent) : undefined,
@@ -1542,6 +1544,13 @@ export function lastRateLimit(): RateLimitInfo | undefined {
  */
 function hookDirs(runner: DetectedRunner, approvalDir: string): string[] {
   return runner.provider === 'codex-cli' ? [approvalDir] : []
+}
+
+/** Gemini 를 앱 승인 카드에 잇는 설정. 훅을 걸 수 있는 환경(Windows)에서만 */
+function geminiApproval(runner: DetectedRunner): { home: string; hookCommand: string } | undefined {
+  if (runner.provider !== 'gemini-cli') return undefined
+  const command = geminiHookCommand(runner)
+  return command ? { home: geminiHomeDir(), hookCommand: command } : undefined
 }
 
 /** provider 에 맞는 어댑터. 이벤트 계약은 같다. */

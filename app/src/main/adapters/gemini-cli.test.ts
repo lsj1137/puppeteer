@@ -66,6 +66,9 @@ describe('gemini launch options', () => {
   it('picks the approval mode from the session', () => {
     expect(buildGeminiArgs({ approvalMode: 'auto' })).toEqual(['--output-format', 'stream-json', '--approval-mode', 'yolo'])
     expect(buildGeminiArgs({ readOnly: true, approvalMode: 'auto' })).toContain('plan')
+    // 승인 훅이 걸리면 CLI 확인은 끄고 훅이 앱 승인 카드로 묻는다
+    expect(buildGeminiArgs({ approvalMode: 'ask', gemini: { home: 'h', hookCommand: 'c' } })).toContain('yolo')
+    expect(buildGeminiArgs({ readOnly: true, gemini: { home: 'h', hookCommand: 'c' } })).toContain('plan')
     expect(buildGeminiArgs({ resumeSessionId: 's1', model: 'gemini-2.5-pro', addDirs: ['/a', '/b'] })).toEqual([
       '--output-format', 'stream-json', '--approval-mode', 'default',
       '--model', 'gemini-2.5-pro', '--resume', 's1', '--include-directories', '/a', '--include-directories', '/b',
