@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Bell, BellOff, Bot, Download, GitMerge, GitPullRequest, HelpCircle, ImagePlus, Keyboard, Maximize2, Moon, PanelBottom, PanelRight, RefreshCw, RotateCcw, Settings2, Sun, X, KeyRound } from 'lucide-react'
-import type { DetectedRunner, WorktreeIntegrationMode } from '@shared/session'
+import type { DetectedRunner, StoredProject, WorktreeIntegrationMode } from '@shared/session'
 import { runnerEnvironmentLabel } from '@shared/runner'
 import type { AppUpdateState } from '@shared/app-update'
 import { setLayoutPreference, useLayoutPreference } from '../hooks/use-layout-mode'
@@ -234,6 +234,13 @@ export default function Settings({
           </Row>
 
           <Row
+            label="교차 위임"
+            hint="켠 프로젝트에서는 보조 Agent 를 다른 모델(Claude ↔ Codex)에 맡겨 교차 검토할 수 있습니다. 대화 내용이 두 모델 모두로 전달됩니다."
+          >
+            <CrossProviderProjects />
+          </Row>
+
+          <Row
             label="CLI 로그인"
             hint="Claude·Codex 계정을 이 앱 안에서 연결합니다. 로그인 상태도 여기서 확인합니다."
           >
@@ -439,5 +446,46 @@ function HelpGroup({ icon: Icon, title, tips }: {
         ))}
       </div>
     </section>
+  )
+}
+
+/**
+ * 교차 위임: 이 프로젝트에서는 Lead 가 보조를 다른 모델(Claude ↔ Codex)에 맡길 수 있다.
+ * 기본은 꺼짐 — 켠 프로젝트의 대화 내용은 두 회사 모델 모두로 나갈 수 있다.
+ */
+function CrossProviderProjects() {
+  const [projects, setProjects] = useState<StoredProject[]>([])
+  const [enabled, setEnabled] = useState<string[]>([])
+
+  useEffect(() => {
+    void window.api.listProjects().then(setProjects)
+    void window.api.crossProviderProjects().then(setEnabled)
+  }, [])
+
+  const toggle = (path: string): void => {
+    const next = enabled.includes(path) ? enabled.filter((item) => item !== path) : [...enabled, path]
+    setEnabled(next)
+    void window.api.setCrossProviderProjects(next)
+  }
+
+  return (
+    <div className="max-h-40 space-y-0.5 overflow-auto rounded-md bg-base px-1.5 py-1.5">
+      {projects.length === 0 && <div className="px-1 py-1 text-[11px] text-overlay1">등록된 프로젝트가 없습니다.</div>}
+      {projects.map((project) => (
+        <label
+          key={project.path}
+          title={project.path}
+          className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[12px] text-subtext1 hover:bg-surface0"
+        >
+          <input
+            type="checkbox"
+            checked={enabled.includes(project.path)}
+            onChange={() => toggle(project.path)}
+            className="accent-mauve"
+          />
+          <span className="truncate">{project.alias || project.path.split(/[\\/]/).filter(Boolean).pop()}</span>
+        </label>
+      ))}
+    </div>
   )
 }

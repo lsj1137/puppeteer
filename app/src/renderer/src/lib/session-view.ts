@@ -28,6 +28,8 @@ export type Entry =
 export interface DelegationRun {
   runId: string
   agentName?: string | null
+  /** 보조를 맡은 모델(«Claude»·«Codex»). 교차 위임이면 Lead 와 다르다. */
+  model?: string
   task: string
   status: SessionStatus
   ok?: boolean
@@ -143,6 +145,7 @@ export function reduceSessionView(v: SessionView, e: SessionEvent, key: string):
       const run: DelegationRun = {
         runId: e.run.id,
         agentName: e.run.agentName,
+        model: modelOfRunner(e.run.runnerId),
         task: e.run.task,
         status: e.run.status,
       }
@@ -241,6 +244,14 @@ export const clampArtifactHeight = (height: number, windowHeight?: number): numb
 
 const MIN_TAB = 116
 const TAB_RESERVE = 44
+
+/** 러너 id(`wsl:Ubuntu:codex-cli`, `win:claude-cli:ollama` …) 에서 모델 이름을 뽑는다 */
+export function modelOfRunner(runnerId: string | null | undefined): string | undefined {
+  const provider = runnerId?.replace(/:ollama$/, '').split(':').pop()
+  if (provider === 'codex-cli') return 'Codex'
+  if (provider === 'claude-cli' || provider === 'claude-agent-sdk') return 'Claude'
+  return undefined
+}
 
 export function splitSessionTabs(
   sessions: StoredSession[],

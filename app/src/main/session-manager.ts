@@ -34,6 +34,7 @@ import type {
 import { ClaudeCliAdapter } from './adapters/claude-cli'
 import { CodexCliAdapter } from './adapters/codex-cli'
 import { ApprovalBroker } from './approval-broker'
+import { CROSS_PROVIDER_SETTING, CROSS_PROVIDERS, isCrossAllowed, parseCrossProjects, pickCrossRunner } from './cross-provider'
 import { accessDirs, approvalDirOf, hookCommand, toRunnerPath } from './paths'
 import * as library from './agent-library'
 import * as db from './db'
@@ -166,6 +167,21 @@ export class SessionManager {
   /** 보조가 도는 동안 사용자가 중지를 눌렀는지 */
   private delegationCancelled = new Set<string>()
   private broker: ApprovalBroker
+
+  /** 교차 위임에 쓸 다른 모델의 실행 환경 목록. index.ts 가 탐지 결과를 넘긴다. */
+  private listRunners: () => DetectedRunner[] = () => []
+
+  setRunnerSource(list: () => DetectedRunner[]): void {
+    this.listRunners = list
+  }
+
+  /** 이 프로젝트에서 보조를 맡길 수 있는 다른 모델(교차 위임이 켜진 경우만) */
+  private crossProvidersFor(projectPath: string, lead: DetectedRunner): ProviderId[] {
+    if (!isCrossAllowed(parseCrossProjects(db.getSetting(CROSS_PROVIDER_SETTING)), projectPath)) return []
+    return CROSS_PROVIDERS.filter(
+      (provider) => provider !== lead.provider && pickCrossRunner(this.listRunners(), provider, lead),
+    )
+  }
 
   constructor(private readonly getWindow: () => BrowserWindow | undefined) {
     this.broker = new ApprovalBroker((req) => this.onApproval(req))
@@ -383,7 +399,10 @@ export class SessionManager {
       disallowedTools: agent?.workspace.disallowedTools,
       systemPrompt: [
         MEMORY_PROPOSAL_INSTRUCTION,
-        delegateInstruction(delegatableAgents(input.cwd, input.runner.provider)),
+        delegateInstruction(
+          delegatableAgents(input.cwd, input.runner.provider),
+          this.crossProvidersFor(input.cwd, input.runner),
+        ),
         RENDER_INSTRUCTION,
         skills,
       ]
@@ -903,7 +922,8 @@ export class SessionManager {
 
   /**
    * Lead 턴이 끝난 뒤 위임을 실행하고 결과를 Lead 에게 돌려준다.
-   * 보조는 읽기 전용이며, Lead 와 같은 실행 환경에서 돈다(도메인 지식이 다른 provider 로 새지 않게).
+   * 보조는 읽기 전용이며 Lead 와 같은 실행 환경에서 돈다. 교차 위임이 켜진 프로젝트에서는
+   * 위임 블록의 provider 로 다른 모델(Claude ↔ Codex)에 맡길 수 있다.
    */
   private async runDelegations(sessionId: string): Promise<void> {
     const requested = this.pendingDelegations.get(sessionId) ?? []
@@ -952,9 +972,11 @@ export class SessionManager {
 
     // 병렬 조사가 목적이므로 동시에 띄운다. 하나가 실패해도 나머지 결과는 그대로 전달한다.
     const outcomes = await Promise.all(
-      accepted.map((request) =>
-        this.runSub(sessionId, cwd, runner, request, stored.model ?? undefined),
-      ),
+      accepted.map((request) => {
+        const sub = this.subRunnerFor(sessionId, stored.projectPath, runner, request)
+        // 다른 모델에는 Lead 의 모델 이름을 넘기지 않는다(그쪽에 없는 이름이다)
+        return this.runSub(sessionId, cwd, sub, request, sub === runner ? stored.model ?? undefined : undefined)
+      }),
     )
 
     // 사용자가 중지했으면 Lead 를 다시 띄우지 않는다. 멈춘 줄 알았는데 살아나면 안 된다.
@@ -990,6 +1012,32 @@ export class SessionManager {
   private settleAfterDelegation(sessionId: string, status: SessionStatus): void {
     if (!this.sessions.has(sessionId)) return
     this.onEvent(sessionId, { t: 'status', status }, leadRunIdOf(sessionId))
+  }
+
+  /**
+   * 보조를 돌릴 실행 환경. provider 가 Lead 와 다르면 교차 위임이 켜졌는지 다시 확인한다 —
+   * 지침에 없던 provider 를 모델이 적어 와도 꺼진 프로젝트에서는 보내지 않는다. 못 보내면 알리고 Lead 환경에서 돈다.
+   */
+  private subRunnerFor(
+    sessionId: string,
+    projectPath: string,
+    lead: DetectedRunner,
+    request: ParsedDelegate,
+  ): DetectedRunner {
+    if (!request.provider || request.provider === lead.provider) return lead
+    const allowed = this.crossProvidersFor(projectPath, lead).includes(request.provider)
+    const other = allowed ? pickCrossRunner(this.listRunners(), request.provider, lead) : undefined
+    if (other) return other
+    this.persistAndSend(sessionId, {
+      t: 'notice',
+      level: 'warning',
+      title: '다른 모델로 위임하지 못함',
+      text: allowed
+        ? `${request.provider} 실행 환경을 찾지 못해 지금 모델로 실행합니다.`
+        : `이 프로젝트는 다른 모델로 위임이 꺼져 있어 지금 모델로 실행합니다. 설정 › 교차 위임에서 켤 수 있습니다.`,
+    })
+    request.provider = undefined
+    return lead
   }
 
   /** 보조 run 하나. 마지막 assistant 응답이 Lead 에게 돌아갈 결과가 된다. */

@@ -109,3 +109,28 @@ describe('delegateInstruction', () => {
     expect(delegateInstruction([])).toContain('agent는 생략하세요')
   })
 })
+
+describe('cross provider delegation', () => {
+  it('reads a provider alias and ignores unknown ones', () => {
+    const { delegates } = extractDelegates(
+      '```delegate\n{"runs":[{"provider":"codex","task":"리뷰"},{"provider":"gpt","task":"원인"},{"provider":"llama","task":"기타"}]}\n```',
+    )
+    expect(delegates).toEqual([
+      { provider: 'codex-cli', task: '리뷰' },
+      { provider: 'codex-cli', task: '원인' },
+      { task: '기타' },
+    ])
+  })
+
+  it('mentions other models only when the project allows them', () => {
+    expect(delegateInstruction([])).not.toContain('provider')
+    const allowed = delegateInstruction([], ['codex-cli'])
+    expect(allowed).toContain('"provider":"모델 또는 생략"')
+    expect(allowed).toContain('provider에 codex')
+  })
+
+  it('labels the model in the result handed back to the lead', () => {
+    const prompt = buildDelegateResultPrompt([{ task: '리뷰', provider: 'codex-cli', ok: true, summary: '문제 없음' }])
+    expect(prompt).toContain('보조 1 (codex) 완료')
+  })
+})

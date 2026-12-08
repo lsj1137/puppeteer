@@ -149,6 +149,10 @@ const api = {
     ipcRenderer.invoke('worktree:integrationMode'),
   setWorktreeIntegrationMode: (mode: WorktreeIntegrationMode): Promise<void> =>
     ipcRenderer.invoke('worktree:setIntegrationMode', mode),
+  /** 보조 Agent 를 다른 모델(Claude ↔ Codex)에 맡길 수 있는 프로젝트 */
+  crossProviderProjects: (): Promise<string[]> => ipcRenderer.invoke('delegation:crossProjects'),
+  setCrossProviderProjects: (paths: string[]): Promise<void> =>
+    ipcRenderer.invoke('delegation:setCrossProjects', paths),
   /** 알림을 눌러 들어온 경우 그 세션으로 이동 */
   onNotifyJump: (cb: (j: { sessionId: string; cwd: string }) => void): (() => void) => {
     const h = (_e: IpcRendererEvent, j: { sessionId: string; cwd: string }): void => cb(j)

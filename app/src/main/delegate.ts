@@ -7,6 +7,27 @@
  * 신호 규약은 `memory-proposal` 과 같은 모양이다.
  */
 
+import type { ProviderId } from '@shared/session'
+
+/** 위임 블록의 provider 이름 → 실행 환경. 모델이 쓰기 쉬운 짧은 이름을 받는다. */
+const PROVIDER_ALIASES: Record<string, ProviderId> = {
+  claude: 'claude-cli',
+  'claude-cli': 'claude-cli',
+  codex: 'codex-cli',
+  gpt: 'codex-cli',
+  'codex-cli': 'codex-cli',
+}
+
+/** 지침에 적는 이름 */
+const PROVIDER_LABEL: Partial<Record<ProviderId, string>> = {
+  'claude-cli': 'claude',
+  'codex-cli': 'codex',
+}
+
+export function parseProvider(value: unknown): ProviderId | undefined {
+  return typeof value === 'string' ? PROVIDER_ALIASES[value.trim().toLowerCase()] : undefined
+}
+
 /** 한 턴에 띄울 수 있는 보조 run 수. 넘으면 자르되 몇 건을 버렸는지 알린다. */
 export const MAX_SUB_RUNS = 3
 
@@ -23,18 +44,23 @@ export const SUB_RUN_TIMEOUT_MS = 10 * 60 * 1000
  * CLI 에 내장된 서브에이전트 목록(Explore·general-purpose·Plan 등)이 따로 있어서, 모델이 그 이름을
  * 적었고 보조 3개가 «찾지 못했습니다» 로 모두 실패했다(2026-11). 목록을 주고 내장 이름은 막는다.
  */
-export function delegateInstruction(agentNames: string[]): string {
+export function delegateInstruction(agentNames: string[], otherProviders: ProviderId[] = []): string {
+  const others = otherProviders.map((provider) => PROVIDER_LABEL[provider]).filter(Boolean)
+  // 다른 모델로 보내는 건 프로젝트에서 허용했을 때만 알린다. 모르면 모델이 쓰지도 않는다.
+  const providerRule = others.length
+    ? `\n- provider에 ${others.join(', ')} 를 적으면 그 모델이 보조를 맡습니다. 다른 관점의 리뷰·원인 분석 같은 교차 검토에 쓰세요. 생략하면 지금과 같은 모델입니다.`
+    : ''
   const agentRule = agentNames.length
     ? `- agent에는 다음 Puppeteer 에이전트 이름만 쓸 수 있습니다: ${agentNames.join(', ')}. 마땅한 것이 없으면 생략하세요.`
     : '- 지금 쓸 수 있는 Puppeteer 에이전트가 없습니다. agent는 생략하세요.'
   return `조사·확인처럼 병렬로 나눌 수 있는 일이 있으면 직접 하지 말고 보조 Agent에게 위임할 수 있습니다. 위임하려면 응답 끝에 아래 블록을 추가하세요.
 \`\`\`delegate
-{"runs":[{"agent":"에이전트 이름 또는 생략","task":"보조가 할 일을 자세히"}]}
+{"runs":[{"agent":"에이전트 이름 또는 생략",${others.length ? '"provider":"모델 또는 생략",' : ''}"task":"보조가 할 일을 자세히"}]}
 \`\`\`
 - 블록은 사용자에게 보이지 않습니다. 위임할 때는 무엇을 맡겼는지 응답 본문에도 한 줄로 적으세요.
 - 보조는 읽기 전용입니다. 파일 수정·명령 실행이 필요한 일은 위임하지 말고 직접 하세요.
 - 한 번에 ${MAX_SUB_RUNS}개까지 위임할 수 있고 서로 동시에 실행됩니다. 서로의 결과에 의존하지 않도록 나누세요. 결과는 다음 턴에 전달되며, 그때 최종 답변을 하세요.
-${agentRule}
+${agentRule}${providerRule}
 - CLI 에 내장된 서브에이전트 이름(Explore, general-purpose, Plan 등)은 여기서 쓸 수 없습니다.
 - 스스로 답할 수 있는 일은 위임하지 마세요.`
 }
@@ -45,11 +71,14 @@ export const DELEGATE_INSTRUCTION = delegateInstruction([])
 export interface ParsedDelegate {
   /** 적용할 Puppeteer Agent 이름. 없으면 역할 정본 없이 도는 보조 run 이다. */
   agent?: string
+  /** 다른 모델에 맡길 때. 없으면 Lead 와 같은 실행 환경이다. */
+  provider?: ProviderId
   task: string
 }
 
 export interface DelegateOutcome {
   agent?: string
+  provider?: ProviderId
   task: string
   ok: boolean
   summary: string
@@ -70,7 +99,8 @@ export function extractDelegates(text: string): { text: string; delegates: Parse
         const run = item as Record<string, unknown>
         if (typeof run?.task !== 'string' || !run.task.trim()) continue
         const agent = typeof run.agent === 'string' && run.agent.trim() ? run.agent.trim() : undefined
-        parsed.push({ agent, task: run.task.trim() })
+        const provider = parseProvider(run.provider)
+        parsed.push({ agent, task: run.task.trim(), ...(provider ? { provider } : {}) })
       }
       // 하나도 못 건졌으면 신호로 보지 않고 원문을 남긴다.
       if (parsed.length === 0) return whole
@@ -86,7 +116,8 @@ export function extractDelegates(text: string): { text: string; delegates: Parse
 /** 보조 결과를 Lead 에게 돌려줄 다음 턴 프롬프트. 사용자 지시로 기록하지 않는다. */
 export function buildDelegateResultPrompt(outcomes: DelegateOutcome[]): string {
   const blocks = outcomes.map((outcome, index) => {
-    const who = outcome.agent ? `보조 ${index + 1} (${outcome.agent})` : `보조 ${index + 1}`
+    const tags = [outcome.agent, outcome.provider ? PROVIDER_LABEL[outcome.provider] : undefined].filter(Boolean)
+    const who = tags.length ? `보조 ${index + 1} (${tags.join(' · ')})` : `보조 ${index + 1}`
     const head = outcome.ok ? `${who} 완료` : `${who} 실패`
     return `## ${head}\n맡긴 일: ${outcome.task}\n\n${outcome.summary.trim() || '(반환된 내용 없음)'}`
   })

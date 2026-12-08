@@ -9,6 +9,7 @@ import {
   clampArtifactHeight,
   clampArtifactWidth,
   reduceSessionView,
+  modelOfRunner,
   splitSessionTabs,
 } from './session-view'
 
@@ -231,5 +232,13 @@ describe('clampArtifactHeight', () => {
 
   it('너무 낮게 끌어도 최소 높이는 남는다', () => {
     expect(clampArtifactHeight(10, 1000)).toBe(160)
+  })
+})
+
+describe('modelOfRunner', () => {
+  it('names the model behind a runner id', () => {
+    expect(modelOfRunner('wsl:Ubuntu:codex-cli')).toBe('Codex')
+    expect(modelOfRunner('win:claude-cli:ollama')).toBe('Claude')
+    expect(modelOfRunner(null)).toBeUndefined()
   })
 })

@@ -296,7 +296,7 @@ function DelegationCard({ runs, waitingRunIds }: { runs: DelegationRun[]; waitin
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-text">{run.task}</span>
                   <span className="block truncate text-[11px] text-overlay1">
-                    {run.agentName || 'Agent 없음'} · {isWaiting(run) ? '승인 대기 — 아래 승인 카드에서 결정' : run.status}
+                    {run.model ? `${run.model} · ` : ''}{run.agentName || 'Agent 없음'} · {isWaiting(run) ? '승인 대기 — 아래 승인 카드에서 결정' : run.status}
                   </span>
                 </span>
               </button>

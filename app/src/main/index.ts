@@ -3,6 +3,7 @@ import { dirname, join, extname, resolve, sep } from 'node:path'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { detectRunners, listWslDistros } from './runner-detect'
+import { CROSS_PROVIDER_SETTING, parseCrossProjects } from './cross-provider'
 import { lastRateLimit, SessionManager } from './session-manager'
 import * as db from './db'
 import * as library from './agent-library'
@@ -296,6 +297,7 @@ app.whenReady().then(() => {
   db.discardOpenApprovals()
   initNotifications(() => mainWindow)
   const sessions = new SessionManager(() => mainWindow)
+  sessions.setRunnerSource(() => knownRunners)
   const appUpdates = new AppUpdateManager()
 
   ipcMain.handle('app-update:state', () => appUpdates.getState())
@@ -480,6 +482,11 @@ app.whenReady().then(() => {
   ipcMain.handle('cost:totals', () => db.costTotals())
   ipcMain.handle('usage:rateLimit', () => lastRateLimit())
   ipcMain.handle('notify:setEnabled', (_e, v: boolean) => setNotifyEnabled(v))
+  ipcMain.handle('delegation:crossProjects', () => parseCrossProjects(db.getSetting(CROSS_PROVIDER_SETTING)))
+  ipcMain.handle('delegation:setCrossProjects', (_e, paths: unknown) => {
+    const list = Array.isArray(paths) ? paths.filter((path): path is string => typeof path === 'string') : []
+    db.setSetting(CROSS_PROVIDER_SETTING, JSON.stringify(list))
+  })
   ipcMain.handle('worktree:integrationMode', () => worktreeIntegrationMode())
   ipcMain.handle('worktree:setIntegrationMode', (_e, mode: WorktreeIntegrationMode) => {
     if (mode !== 'auto' && mode !== 'suggest') throw new Error('지원하지 않는 worktree 반영 방식입니다.')
