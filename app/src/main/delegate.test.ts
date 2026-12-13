@@ -122,11 +122,12 @@ describe('cross provider delegation', () => {
     ])
   })
 
-  it('mentions other models only when the project allows them', () => {
+  it('mentions other models only when they are installed, and only for user requests', () => {
     expect(delegateInstruction([])).not.toContain('provider')
     const allowed = delegateInstruction([], ['codex-cli'])
     expect(allowed).toContain('"provider":"모델 또는 생략"')
     expect(allowed).toContain('provider에 codex')
+    expect(allowed).toContain('사용자가 다른 모델을 쓰라고 하거나 교차 검토를 요청했을 때만')
   })
 
   it('labels the model in the result handed back to the lead', () => {

@@ -49,9 +49,9 @@ export const SUB_RUN_TIMEOUT_MS = 10 * 60 * 1000
  */
 export function delegateInstruction(agentNames: string[], otherProviders: ProviderId[] = []): string {
   const others = otherProviders.map((provider) => PROVIDER_LABEL[provider]).filter(Boolean)
-  // 다른 모델로 보내는 건 프로젝트에서 허용했을 때만 알린다. 모르면 모델이 쓰지도 않는다.
+  // 실행 환경이 있는 다른 모델만 알린다. 쓸지는 사용자가 정한다 — 모델이 스스로 고르지 않게 «요청 시에만» 으로 묶는다.
   const providerRule = others.length
-    ? `\n- provider에 ${others.join(', ')} 를 적으면 그 모델이 보조를 맡습니다. 다른 관점의 리뷰·원인 분석 같은 교차 검토에 쓰세요. 생략하면 지금과 같은 모델입니다.`
+    ? `\n- provider에 ${others.join(', ')} 를 적으면 그 모델이 보조를 맡습니다. **사용자가 다른 모델을 쓰라고 하거나 교차 검토를 요청했을 때만** 적으세요. 평소에는 생략합니다(지금과 같은 모델).`
     : ''
   const agentRule = agentNames.length
     ? `- agent에는 다음 Puppeteer 에이전트 이름만 쓸 수 있습니다: ${agentNames.join(', ')}. 마땅한 것이 없으면 생략하세요.`

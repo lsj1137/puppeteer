@@ -35,7 +35,7 @@ import { ClaudeCliAdapter } from './adapters/claude-cli'
 import { CodexCliAdapter } from './adapters/codex-cli'
 import { GeminiCliAdapter } from './adapters/gemini-cli'
 import { ApprovalBroker } from './approval-broker'
-import { CROSS_PROVIDER_SETTING, CROSS_PROVIDERS, isCrossAllowed, parseCrossProjects, pickCrossRunner } from './cross-provider'
+import { CROSS_PROVIDERS, pickCrossRunner } from './cross-provider'
 import { accessDirs, approvalDirOf, geminiHomeDir, geminiHookCommand, hookCommand, toRunnerPath } from './paths'
 import * as library from './agent-library'
 import * as db from './db'
@@ -176,9 +176,11 @@ export class SessionManager {
     this.listRunners = list
   }
 
-  /** 이 프로젝트에서 보조를 맡길 수 있는 다른 모델(교차 위임이 켜진 경우만) */
-  private crossProvidersFor(projectPath: string, lead: DetectedRunner): ProviderId[] {
-    if (!isCrossAllowed(parseCrossProjects(db.getSetting(CROSS_PROVIDER_SETTING)), projectPath)) return []
+  /**
+   * 보조를 맡길 수 있는 다른 모델 — 이 PC 에 실행 환경이 있는 것. 프로젝트별 허용은 두지 않는다(사용자 결정):
+   * 쓸지 말지는 사용자가 정하고, 지침이 «사용자가 요청할 때만» 쓰게 한다.
+   */
+  private crossProvidersFor(lead: DetectedRunner): ProviderId[] {
     return CROSS_PROVIDERS.filter(
       (provider) => provider !== lead.provider && pickCrossRunner(this.listRunners(), provider, lead),
     )
@@ -400,7 +402,7 @@ export class SessionManager {
         MEMORY_PROPOSAL_INSTRUCTION,
         delegateInstruction(
           delegatableAgents(input.cwd, input.runner.provider),
-          this.crossProvidersFor(input.cwd, input.runner),
+          this.crossProvidersFor(input.runner),
         ),
         RENDER_INSTRUCTION,
         skills,
@@ -972,7 +974,7 @@ export class SessionManager {
     // 병렬 조사가 목적이므로 동시에 띄운다. 하나가 실패해도 나머지 결과는 그대로 전달한다.
     const outcomes = await Promise.all(
       accepted.map((request) => {
-        const sub = this.subRunnerFor(sessionId, stored.projectPath, runner, request)
+        const sub = this.subRunnerFor(sessionId, runner, request)
         // 다른 모델에는 Lead 의 모델 이름을 넘기지 않는다(그쪽에 없는 이름이다)
         return this.runSub(sessionId, cwd, sub, request, sub === runner ? stored.model ?? undefined : undefined)
       }),
@@ -1015,25 +1017,21 @@ export class SessionManager {
 
   /**
    * 보조를 돌릴 실행 환경. provider 가 Lead 와 다르면 교차 위임이 켜졌는지 다시 확인한다 —
-   * 지침에 없던 provider 를 모델이 적어 와도 꺼진 프로젝트에서는 보내지 않는다. 못 보내면 알리고 Lead 환경에서 돈다.
+   * 그 모델의 실행 환경이 없으면 알리고 Lead 환경에서 돈다.
    */
   private subRunnerFor(
     sessionId: string,
-    projectPath: string,
     lead: DetectedRunner,
     request: ParsedDelegate,
   ): DetectedRunner {
     if (!request.provider || request.provider === lead.provider) return lead
-    const allowed = this.crossProvidersFor(projectPath, lead).includes(request.provider)
-    const other = allowed ? pickCrossRunner(this.listRunners(), request.provider, lead) : undefined
+    const other = pickCrossRunner(this.listRunners(), request.provider, lead)
     if (other) return other
     this.persistAndSend(sessionId, {
       t: 'notice',
       level: 'warning',
       title: '다른 모델로 위임하지 못함',
-      text: allowed
-        ? `${request.provider} 실행 환경을 찾지 못해 지금 모델로 실행합니다.`
-        : `이 프로젝트는 다른 모델로 위임이 꺼져 있어 지금 모델로 실행합니다. 설정 › 교차 위임에서 켤 수 있습니다.`,
+      text: `${request.provider} 실행 환경을 찾지 못해 지금 모델로 실행합니다.`,
     })
     request.provider = undefined
     return lead
