@@ -657,28 +657,43 @@ export default function App() {
     const hasFiles = (e: DragEvent): boolean =>
       Array.from(e.dataTransfer?.types ?? []).includes('Files')
 
+    // 덮개는 «dragover 가 계속 오는 동안» 만 켠다. 창 위에 파일이 있는 동안 dragover 는 쉬지 않고 온다.
+    // 예전엔 dragleave(relatedTarget === null) 로만 껐는데, 파일을 들고 창을 스쳐 지나가거나 다른 곳에 놓으면
+    // 그 신호가 안 오거나 다른 값으로 와서 덮개가 남았다.
+    let idle: ReturnType<typeof setTimeout> | undefined
+    const clear = (): void => {
+      clearTimeout(idle)
+      setDragOver(false)
+    }
     const onOver = (e: DragEvent): void => {
       if (!hasFiles(e)) return
       e.preventDefault()
       setDragOver(true)
+      clearTimeout(idle)
+      idle = setTimeout(clear, 300)
     }
     const onLeave = (e: DragEvent): void => {
-      if (e.relatedTarget === null) setDragOver(false)
+      if (e.relatedTarget === null) clear()
     }
     const onDrop = (e: DragEvent): void => {
       if (!hasFiles(e)) return
       e.preventDefault()
-      setDragOver(false)
+      clear()
       if (e.dataTransfer?.files) void attachFiles(e.dataTransfer.files)
     }
 
     window.addEventListener('dragover', onOver)
     window.addEventListener('dragleave', onLeave)
     window.addEventListener('drop', onDrop)
+    window.addEventListener('dragend', clear)
+    window.addEventListener('blur', clear)
     return () => {
+      clearTimeout(idle)
       window.removeEventListener('dragover', onOver)
       window.removeEventListener('dragleave', onLeave)
       window.removeEventListener('drop', onDrop)
+      window.removeEventListener('dragend', clear)
+      window.removeEventListener('blur', clear)
     }
   }, [active])
 

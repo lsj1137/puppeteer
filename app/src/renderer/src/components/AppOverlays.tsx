@@ -128,10 +128,11 @@ export default function AppOverlays({
       )}
 
       {dragOver && (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-crust/60">
+        <div data-drop-overlay className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-crust/60">
           <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-lavender bg-mantle px-8 py-6">
             <ImagePlus className="h-8 w-8 text-lavender" />
-            <span className="text-sm text-text">놓으면 이미지가 첨부됩니다</span>
+            <span className="text-sm text-text">놓으면 첨부됩니다</span>
+            <span className="text-[12px] text-overlay1">이미지는 첨부, 다른 파일·폴더는 입력창에 경로로 들어갑니다</span>
           </div>
         </div>
       )}
