@@ -22,6 +22,7 @@ import AgentsScreen from './components/AgentsScreen'
 import MemoryScreen from './components/MemoryScreen'
 import SkillsScreen from './components/SkillsScreen'
 import type { PromptInputHandle } from './components/PromptInput'
+import { pathsForPrompt } from './lib/dropped-path'
 import SessionComposer from './components/SessionComposer'
 import WorkspaceLists from './components/WorkspaceLists'
 import UsageSummary from './components/UsageSummary'
@@ -757,9 +758,17 @@ export default function App() {
   }, [active, activeSession, openSession, projects, selectProject, sessions, showHome])
 
   // ── 동작 ──
-  /** 이미지 파일을 프로젝트 내부 attachments 로 저장하고 미리보기를 만든다 */
+  /**
+   * 이미지 파일은 프로젝트 내부 attachments 로 저장하고 미리보기를 만든다.
+   * 그 밖의 파일·폴더는 경로만 입력창 커서 자리에 넣는다 — 에이전트가 경로로 직접 읽는다.
+   */
   async function attachFiles(files: FileList | File[]): Promise<void> {
     if (!active) return
+    const others = Array.from(files)
+      .filter((f) => !f.type.startsWith('image/'))
+      .map((f) => window.api.pathForFile(f))
+      .filter(Boolean)
+    if (others.length) taRef.current?.insertText(pathsForPrompt(others, activeRunner?.kind))
     for (const f of Array.from(files)) {
       if (!f.type.startsWith('image/')) continue
       const b64 = await toBase64(f)

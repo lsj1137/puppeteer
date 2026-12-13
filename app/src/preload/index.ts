@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import type {
   AgentDef,
   ApprovalDecision,
@@ -79,6 +79,8 @@ export interface StartSessionArgs {
 }
 
 const api = {
+  /** 드래그한 파일의 실제 경로. 렌더러의 File 에는 경로가 없다(Electron 32+ 는 webUtils 로만 얻는다). */
+  pathForFile: (file: File): string => webUtils.getPathForFile(file),
   appUpdateState: (): Promise<AppUpdateState> => ipcRenderer.invoke('app-update:state'),
   checkAppUpdate: (): Promise<AppUpdateState> => ipcRenderer.invoke('app-update:check'),
   downloadAppUpdate: (): Promise<AppUpdateState> => ipcRenderer.invoke('app-update:download'),

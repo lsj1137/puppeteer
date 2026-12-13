@@ -4,6 +4,8 @@ import { matchSlashCommands, slashQuery } from '@shared/slash-command'
 
 export interface PromptInputHandle {
   focus: () => void
+  /** 커서 자리에 글자를 끼워 넣는다(드래그한 파일 경로 등). 앞뒤가 붙지 않게 띄어 쓴다. */
+  insertText: (text: string) => void
 }
 
 interface Props {
@@ -64,7 +66,30 @@ const PromptInput = forwardRef<PromptInputHandle, Props>(function PromptInput(
     setValue('')
   }, [historyKey])
 
-  useImperativeHandle(ref, () => ({ focus: () => textareaRef.current?.focus() }), [])
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => textareaRef.current?.focus(),
+      insertText: (text: string) => {
+        const element = textareaRef.current
+        const current = element?.value ?? ''
+        const start = element?.selectionStart ?? current.length
+        const end = element?.selectionEnd ?? current.length
+        const before = current.slice(0, start)
+        const after = current.slice(end)
+        const lead = before && !/\s$/.test(before) ? ' ' : ''
+        const trail = after && !/^\s/.test(after) ? ' ' : ''
+        const next = `${before}${lead}${text}${trail}${after}`
+        setValue(next)
+        const caret = (before + lead + text).length
+        requestAnimationFrame(() => {
+          element?.focus()
+          element?.setSelectionRange(caret, caret)
+        })
+      },
+    }),
+    [],
+  )
 
   useLayoutEffect(() => {
     const element = textareaRef.current
