@@ -42,3 +42,20 @@ export function terminalTheme(style: CSSStyleDeclaration): Record<string, string
     brightWhite: color('subtext0'),
   }
 }
+
+/**
+ * 터미널 복사·붙여넣기 단축키. Windows 터미널과 같게 한다.
+ * - Ctrl+C: 선택한 글자가 있으면 복사, 없으면 그대로 쉘에 중단 신호(^C)로 보낸다
+ * - Ctrl+Shift+C: 복사 / Ctrl+V·Ctrl+Shift+V: 붙여넣기
+ * xterm 은 Ctrl+C 를 모두 쉘로 보내서, 선택해 놓고 눌러도 복사가 안 되고 실행 중인 명령만 끊겼다.
+ */
+export function terminalShortcut(
+  key: Pick<KeyboardEvent, 'type' | 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>,
+  hasSelection: boolean,
+): 'copy' | 'paste' | undefined {
+  if (key.type !== 'keydown' || !key.ctrlKey || key.altKey || key.metaKey) return undefined
+  const k = key.key.toLowerCase()
+  if (k === 'c' && (key.shiftKey || hasSelection)) return hasSelection ? 'copy' : undefined
+  if (k === 'v') return 'paste'
+  return undefined
+}

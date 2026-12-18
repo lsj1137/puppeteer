@@ -4,7 +4,7 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import type { TerminalEvent, TerminalInfo, TerminalShell } from '@shared/session'
-import { chunksAfter, terminalTheme } from '../lib/terminal'
+import { chunksAfter, terminalShortcut, terminalTheme } from '../lib/terminal'
 import { useTheme } from '../lib/theme'
 
 const SHELL_KEY = 'ws.terminalShell'
@@ -200,6 +200,18 @@ export function TerminalView({ id, exited }: { id: string; exited?: number }) {
       if (snapshot.info.exitCode !== undefined) term.write(exitLine(snapshot.info.exitCode))
     })
 
+    term.attachCustomKeyEventHandler((event) => {
+      const action = terminalShortcut(event, term.hasSelection())
+      if (!action) return true
+      event.preventDefault()
+      if (action === 'copy') {
+        void navigator.clipboard.writeText(term.getSelection())
+        term.clearSelection()
+      } else {
+        void navigator.clipboard.readText().then((text) => text && term.paste(text))
+      }
+      return false
+    })
     const input = term.onData((data) => window.api.writeTerminal(id, data))
     const resize = (): void => {
       if (!host.clientWidth || !host.clientHeight) return
